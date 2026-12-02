@@ -1318,6 +1318,47 @@ function pickPerson({title = "Choisir une personne", hint = "", suggested = "", 
   });
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && pickResolve) { e.stopImmediatePropagation(); closePick(undefined); } }, true);
+/** Choisir le contrat à rattacher : résout l'id, null pour « aucun contrat », undefined si annulé. */
+function pickContract({type = "in", amount = 0, clientId = "", current = "", onNew = null} = {}){
+  if (pickResolve) closePick(undefined);
+  return new Promise(resolve => {
+    pickResolve = resolve;
+    const all = list("contract").map(c => ({c, i: contractInfo(c), cl: contactName(c.clientId) || "", n: normTxt(c.title + " " + (contactName(c.clientId) || ""))}));
+    $("#pickRoot").innerHTML = `<div class="pick-ov" id="pkOv"><div class="pick-sh" role="dialog" aria-modal="true" aria-label="Choisir le contrat"><div class="grab"></div>
+      <div class="ch"><h3>${type === "in" ? "Paiement de quel contrat ?" : "Charge de quel contrat ?"}</h3><button class="link" data-pk="none">Aucun contrat</button></div>
+      <p class="small muted" style="margin:0">${type === "in" ? "+" : "−"} ${money(amount)} · ${type === "in" ? "l'encaissement s'ajoute au payé du contrat et réduit le reste à encaisser" : "la dépense compte dans les charges du contrat et réduit son bénéfice"}</p>
+      <div class="field"><input id="pkQ" type="search" placeholder="Titre du contrat ou nom du client…" autocomplete="off" spellcheck="false" aria-label="Rechercher un contrat"></div>
+      <p class="small muted" id="pkCount" style="margin:0"></p><div class="pklist" id="pkList"></div></div></div>`;
+    const q = $("#pkQ"), listEl = $("#pkList");
+    const row = x => { const {c, i} = x, st = contractState(c), solde = type === "in" && i.rest > 0 && amount >= i.rest;
+      return `<button class="pkrow ${c.id === current ? "sug" : ""}" data-pk-id="${esc(c.id)}"><span class="avatar" style="width:40px;height:40px;background:${st === "Terminé" ? "var(--line)" : "var(--brand-soft)"};color:${st === "Terminé" ? "var(--muted)" : "var(--brand)"}">${ic("contract")}</span>
+        <span style="min-width:0"><b>${esc(c.title)}</b><span class="num">${esc(x.cl || "Sans client")} · ${st} · ${i.rest > 0 ? `reste ${money(i.rest)} sur ${money(c.amount)}` : "payé en entier"}${type === "out" ? ` · charges ${money(i.costs)}` : ""}</span></span>
+        ${solde ? `<span class="pill ok">${amount === i.rest ? "Solde" : "Solde +"}</span>` : c.id === current ? `<span class="pill info">Choisi</span>` : x.c.clientId && x.c.clientId === clientId ? `<span class="pill info">Client</span>` : ""}</button>`; };
+    const draw = () => {
+      const toks = normTxt(q.value.trim()).split(/\s+/).filter(Boolean);
+      let res = all.filter(x => toks.every(t => x.n.includes(t)));
+      if (!toks.length) res = res.filter(x => x.c.status !== "terminé" || x.c.id === current);
+      res.sort((a, b) => (b.c.id === current) - (a.c.id === current) || (b.c.clientId === clientId && !!clientId) - (a.c.clientId === clientId && !!clientId)
+        || (a.c.status === "terminé") - (b.c.status === "terminé") || (b.i.rest > 0) - (a.i.rest > 0) || String(b.c.startDate).localeCompare(String(a.c.startDate)));
+      const hidden = all.length - res.length;
+      $("#pkCount").textContent = !all.length ? "" : res.length ? (toks.length ? `${res.length} contrat${res.length>1?"s":""} trouvé${res.length>1?"s":""}` : `Contrats en cours et à exécuter${hidden ? ` · tape pour chercher aussi ${hidden>1 ? `dans les ${hidden} terminés` : "dans le contrat terminé"}` : ""}`) : "Aucun contrat ne correspond.";
+      listEl.innerHTML = res.map(row).join("") + (!all.length ? `<p class="empty">Aucun contrat enregistré pour Berekia.</p>` : "") +
+        `<button class="pkrow new" data-pk="new"><span class="avatar" style="width:40px;height:40px;background:var(--brand-soft);color:var(--brand)">${ic("plus")}</span><span><b>Nouveau contrat</b><span>Créer le contrat puis y rattacher l'opération</span></span></button>`;
+    };
+    q.addEventListener("input", draw); draw();
+    $("#pkOv").addEventListener("click", e => {
+      if (e.target.id === "pkOv") return closePick(undefined);
+      const r = e.target.closest("[data-pk-id]"); if (r) return closePick(r.dataset.pkId);
+      const b = e.target.closest("[data-pk]"); if (!b) return;
+      if (b.dataset.pk === "none") return closePick(null);
+      if (b.dataset.pk === "new") { closePick(undefined); contractForm(null, {clientId, onCreated: onNew}); }
+    });
+  });
+}
+const contractBtn = (id, empty) => { const c = id ? get(id) : null;
+  if (!c) return `${ic("contract")}<span class="ph">${esc(empty)}</span>${ic("chev")}`;
+  const i = contractInfo(c);
+  return `${ic("contract")}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.title)}<span class="small muted" style="display:block">${esc(contactName(c.clientId) || "Sans client")} · ${i.rest > 0 ? "reste " + money(i.rest) : "payé en entier"}</span></span>${ic("chev")}`; };
 const personBtn = (id, empty) => { const c = id ? get(id) : null;
   return c ? `${avatar(c.name, c.photo, 32)}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.name)}</span>${ic("chev")}` : `${ic("user")}<span class="ph">${esc(empty)}</span>${ic("chev")}`; };
 
@@ -1496,8 +1537,16 @@ function mmSuggest(p){
   const who = (c && c.name) || p.name || (p.phone ? p.phone.replace(/(\d{2})(?=\d)/g, "$1 ") : "");
   const lbl = p.label ? p.label.charAt(0).toUpperCase() + p.label.slice(1).toLowerCase() : "";
   const note = lbl || {recu:`Reçu de ${who}`, envoi:`Envoi à ${who}`, paiement:`Paiement ${who}`, retrait:"Retrait d'argent", depot:"Dépôt d'argent", debit:`Débit ${p.op}`, credit:`Crédit ${p.op}`, autre:`${p.op}`}[p.nature].replace(/\s+$/, "").replace(/ (de|à)$/, "");
-  return {contactId: c ? c.id : "", space, cat, note};
+  let contractId = "";
+  if (space === "pro" && !p.noContract) {
+    const k = p.contractId ? get(p.contractId) : null;
+    if (k && k.kind === "contract") contractId = k.id;
+    else if (c && p.type === "in") { const open = list("contract", x => x.clientId === c.id && x.status !== "terminé" && contractInfo(x).rest > 0); if (open.length === 1) contractId = open[0].id; }
+  }
+  if (contractId && !prev && p.type === "in") { const k = get(contractId); const last = txs(t => t.contractId === contractId && t.type === "in")[0]; if (last && catList(space, "in").some(([x]) => x === last.cat)) cat = last.cat; }
+  return {contactId: c ? c.id : "", space, cat, note, contractId, contractAuto: !!contractId && !p.contractId};
 }
+const contractState = c => c.status === "terminé" ? "Terminé" : (c.startDate && c.startDate > TODAY ? "À exécuter" : "En cours");
 const NATURE_L = {recu:"Argent reçu", envoi:"Envoi", paiement:"Paiement", retrait:"Retrait", depot:"Dépôt", debit:"Débit bancaire", credit:"Crédit bancaire", autre:"Opération"};
 /* Une opération déjà saisie (ou l'échéance de prêt enregistrée automatiquement) ne doit pas être comptée deux fois. */
 function findDup(x){
@@ -1552,19 +1601,23 @@ async function askPerson(p){
 }
 async function validatePending(p, quick){
   const sug = mmSuggest(p);
-  const base = {type:p.type, space:sug.space, amount:p.amount, cat:sug.cat, date:p.date, method:p.method || p.op, accountId:p.accountId || "", contactId:sug.contactId, note:sug.note, srcKey:p.srcKey, pendingId:p.id, fee:p.fee};
+  const base = {type:p.type, space:sug.space, amount:p.amount, cat:sug.cat, date:p.date, method:p.method || p.op, accountId:p.accountId || "", contactId:sug.contactId, note:sug.note, srcKey:p.srcKey, pendingId:p.id, fee:p.fee, contractId: sug.space === "pro" ? sug.contractId : ""};
   const lu = [p.name, p.phone ? p.phone.replace(/(\d{2})(?=\d)/g, "$1 ") : ""].filter(Boolean).join(" · ");
   Object.assign(base, {personHint: lu ? `Lu sur le SMS : <b>${esc(lu)}</b>` : "", personQuery: p.name ? titleCase(p.name) : "", personPhone: p.phone || ""});
   if (!quick) return txForm({...base, title:"Valider l'opération", intro:`${esc(p.op)} · ${esc(NATURE_L[p.nature])}${p.fee ? ` · frais ${money(p.fee)}` : ""}${p.balance ? ` · solde ${money(p.balance)}` : ""}`});
-  const extra = {...(base.contactId?{contactId:base.contactId}:{}), ...(base.accountId?{accountId:base.accountId}:{})};
+  if (sug.contractId && sug.space === "pro") { base.contractId = sug.contractId; if (!base.contactId && p.type === "in" && !p.noContact) base.contactId = get(sug.contractId).clientId || ""; }
+  const extra = {...(base.contactId?{contactId:base.contactId}:{}), ...(base.accountId?{accountId:base.accountId}:{}), ...(base.contractId?{contractId:base.contractId}:{})};
   const items = [[newId("tx"), {kind:"tx", space:base.space, type:base.type, amount:base.amount, cat:base.cat, date:base.date, method:base.method, note:base.note, srcKey:base.srcKey, createdAt:Date.now(), ...extra}]];
-  if (p.fee && p.type === "out") items.push([newId("tx"), {kind:"tx", space:base.space, type:"out", amount:p.fee, cat:"autres", date:base.date, method:base.method, note:`Frais ${p.op}`, srcKey:base.srcKey + ":frais", createdAt:Date.now(), ...(base.accountId?{accountId:base.accountId}:{})}]);
+  if (p.fee && p.type === "out") items.push([newId("tx"), {kind:"tx", space:base.space, type:"out", amount:p.fee, cat:"autres", date:base.date, method:base.method, note:`Frais ${p.op}`, srcKey:base.srcKey + ":frais", createdAt:Date.now(), ...(base.accountId?{accountId:base.accountId}:{}), ...(base.contractId?{contractId:base.contractId}:{})}]);
   const r = await saveTx(items[0][0], items[0][1], true);
   if (!r) return false;
   if (items[1]) await store.save(items[1][0], items[1][1]);
   await store.remove(p.id);
-  return true;
+  return base.contractId ? {contractId: base.contractId} : true;
 }
+/** Message après un encaissement ou une charge rattaché à un contrat. */
+function contractToast(kid, type){ const c = get(kid); if (!c) return "";
+  const i = contractInfo(c); return type === "in" ? (i.rest <= 0 ? ` · contrat « ${c.title} » soldé` : ` · reste ${money(i.rest)} sur « ${c.title} »`) : ` · charge ajoutée à « ${c.title} »`; }
 SCREENS.valider = () => {
   const ps = pendingList();
   const easy = ps.filter(x => !(x.dupOf && state.docs.has(x.dupOf)) && (x.contactId || x.noContact)).length;
@@ -1579,6 +1632,9 @@ SCREENS.valider = () => {
       <button type="button" class="pkbtn" data-act="pendPerson" data-id="${esc(p.id)}">${p.noContact ? `${ic("user")}<span class="ph">Sans personne · touche pour choisir</span>${ic("chev")}` : personBtn(p.contactId || "", p.type === "in" ? "Qui t'a envoyé cet argent ?" : "À qui as-tu envoyé cet argent ?")}</button>
       ${!p.contactId && !p.noContact && (p.name || p.phone) ? `<p class="small muted" style="margin:-4px 0 0">Lu sur le SMS : ${esc([p.name, p.phone ? p.phone.replace(/(\d{2})(?=\d)/g, "$1 ") : ""].filter(Boolean).join(" · "))}${sg.contactId ? ` · proposé : <b>${esc((get(sg.contactId)||{}).name || "")}</b>` : ""}</p>` : ""}
       <div class="segf acct" role="group" aria-label="Compte de l'opération">${SPACES.map(k => `<button type="button" data-act="pendSpace" data-id="${esc(p.id)}" data-v="${k}" aria-pressed="${sg.space===k}" style="--a:${ACCT[k].color}">${ic(ACCT[k].icon)} ${SPACE_SHORT[k]}</button>`).join("")}</div>
+      ${sg.space === "pro" ? `<button type="button" class="pkbtn" data-act="pendContract" data-id="${esc(p.id)}">${sg.contractId ? contractBtn(sg.contractId) : contractBtn("", p.type === "in" ? "Paiement d'un contrat ? Rattacher (facultatif)" : "Charge d'un contrat ? Rattacher (facultatif)")}</button>
+      ${sg.contractId ? (() => { const i = contractInfo(get(sg.contractId)), after = p.type === "in" ? i.rest - p.amount : null;
+        return `<p class="small muted" style="margin:-4px 0 0">${sg.contractAuto ? "Contrat proposé (seul contrat ouvert de ce client) · " : ""}${p.type === "in" ? (after <= 0 ? `<b style="color:var(--good)">Ce paiement solde le contrat</b>${after < 0 ? ` (${money(-after)} de plus que le reste)` : ""}` : `Après ce paiement : reste ${money(after)}`) : `Charges du contrat après : ${money(i.costs + p.amount)}`}</p>`; })() : ""}` : ""}
       <details><summary class="small muted" style="cursor:pointer">Texte lu</summary><p class="small muted" style="margin:6px 0 0">${esc(p.raw)}</p></details>
       <div class="btns"><button class="btn" data-act="validQuick" data-id="${esc(p.id)}">${ic("check")}Valider</button><button class="btn soft" data-act="validEdit" data-id="${esc(p.id)}">${ic("edit")}Corriger</button><button class="btn ghost" data-act="validDrop" data-id="${esc(p.id)}">Ignorer</button></div></section>`; }).join("")
       : `<section class="card"><p class="empty">Rien à valider. Envoie une capture de tes SMS T-Money, Flooz ou de ta banque pour préparer tes opérations.</p></section>`}
@@ -1599,6 +1655,10 @@ function txForm(preset={}, existing){
     {id:"accountId", type:"select", label:"Compte concerné", options:[["","— Aucun —"],...accs.map(a=>[a.id,a.bank+(a.last4?" ••"+a.last4:"")])], value:e.accountId||preset.accountId||(["Banque","Carte"].includes(e.method||preset.method||"") && accs[0] ? accs[0].id : ""), show:v=>accs.length>0 && ["Banque","Carte","T-Money","Flooz"].includes(v.method)},
     {id:"contactId", type:"contact", label: preset.pendingId ? "Personne" : "Personne (facultatif)", optional:true, value:e.contactId||preset.contactId||"",
       pickTitle: v => v.type === "in" ? "Qui t'a envoyé cet argent ?" : "À qui as-tu envoyé cet argent ?", hint: preset.personHint || "", query: preset.personQuery || "", phone: preset.personPhone || ""},
+    {id:"contractId", type:"select", label:"Contrat (facultatif)", value:e.contractId||preset.contractId||"",
+      options: v => [["", "— Aucun contrat —"], ...list("contract").filter(c => c.status !== "terminé" || c.id === (e.contractId||preset.contractId||"")).map(c => { const i = contractInfo(c);
+        return [c.id, `${c.title} · ${contactName(c.clientId) || "sans client"} · ${i.rest > 0 ? "reste " + money(i.rest) : "payé"}`]; })],
+      show: v => v.space === "pro" && list("contract").length > 0},
     {id:"note", type:"text", label:"Libellé (facultatif)", value:e.note||preset.note||"", placeholder:"Ex. : courses au marché"}
   ];
   if (preset.fee) fields.push({id:"fee", type:"seg", label:`Frais de ${money(preset.fee)}`, options:[["yes","Ajouter comme dépense"],["no","Ne pas compter"]], value:"yes", show:v=>v.type==="out"});
@@ -1608,15 +1668,16 @@ function txForm(preset={}, existing){
     const doc = {kind:"tx", space:v.space, type:v.type, amount:v.amount, cat:v.cat, date:v.date, method:v.method, note:v.note.trim(), createdAt:e.createdAt||Date.now()};
     if (["Banque","Carte","T-Money","Flooz"].includes(v.method) && v.accountId) doc.accountId = v.accountId;
     if (contactId) doc.contactId = contactId;
-    ["contractId","loanId","titheMonth","debtId","taxId","taxPeriod","srcKey","auto"].forEach(k => { const x = e[k] ?? preset[k]; if (x) doc[k] = x; });
+    ["loanId","titheMonth","debtId","taxId","taxPeriod","srcKey","auto"].forEach(k => { const x = e[k] ?? preset[k]; if (x) doc[k] = x; });
+    if (v.space === "pro" && v.contractId) { doc.contractId = v.contractId; if (!doc.contactId && v.type === "in" && get(v.contractId).clientId) doc.contactId = get(v.contractId).clientId; }
     if (!existing && !v.date.startsWith(state.month) && top().s==="home") state.month = v.date.slice(0,7);
     const r = await saveTx(existing ? existing.id : newId("tx"), doc, !existing);
     if (r && preset.pendingId) {
-      if (preset.fee && v.type==="out" && v.fee==="yes") await store.save(newId("tx"), {kind:"tx", space:v.space, type:"out", amount:preset.fee, cat:"autres", date:v.date, method:v.method, note:`Frais ${v.method}`, srcKey:(preset.srcKey||"")+":frais", createdAt:Date.now()});
+      if (preset.fee && v.type==="out" && v.fee==="yes") await store.save(newId("tx"), {kind:"tx", space:v.space, type:"out", amount:preset.fee, cat:"autres", date:v.date, method:v.method, note:`Frais ${v.method}`, srcKey:(preset.srcKey||"")+":frais", createdAt:Date.now(), ...(doc.contractId?{contractId:doc.contractId}:{})});
       await store.remove(preset.pendingId);
       if (top().s !== "valider") { state.stack = [{s:"home"},{s:"valider"}]; render(); }
     }
-    if (r) toast((existing ? "Opération modifiée" : preset.pendingId ? "Opération validée" : "Opération ajoutée") + (r.saved ? ` · ${money(r.saved)} mis en épargne` : ""));
+    if (r) toast((existing ? "Opération modifiée" : preset.pendingId ? "Opération validée" : "Opération ajoutée") + (r.saved ? ` · ${money(r.saved)} mis en épargne` : "") + (doc.contractId ? contractToast(doc.contractId, doc.type) : ""));
   }, danger: existing && realOnly(existing.id) ? {label:"Supprimer l'opération", onClick: async()=>{ if (await removeTx(existing.id)) toast("Opération supprimée"); }} : null});
 }
 
@@ -1657,18 +1718,18 @@ function debtPayForm(d){
 }
 
 /* --- Other forms --- */
-function contractForm(existing){
+function contractForm(existing, opts = {}){
   const e = existing || {};
   form({title: existing?"Modifier le contrat":"Nouveau contrat", fields:[
     {id:"title", type:"text", label:"Intitulé", value:e.title||"", required:true, placeholder:"Ex. : couverture photo du gala"},
-    {id:"clientId", type:"contact", label:"Client", value:e.clientId||"", required:true, msg:"Choisis ou crée le client."},
+    {id:"clientId", type:"contact", label:"Client", value:e.clientId||opts.clientId||"", required:true, msg:"Choisis ou crée le client."},
     {id:"amount", type:"amount", label:"Montant du contrat (F CFA)", value:e.amount??"", required:true},
     {id:"startDate", type:"date", label:"Début", value:e.startDate||TODAY, half:true},
     {id:"endDate", type:"date", label:"Solde attendu le", value:e.endDate||"", half:true}
   ], onSubmit: async v => {
     const cid = await resolveContact(v,"clientId"); if (!cid) return false;
     const id = existing ? existing.id : newId("ctr");
-    if (await store.save(id, {kind:"contract", title:v.title.trim(), clientId:cid, amount:v.amount, startDate:v.startDate, endDate:v.endDate||"", status:e.status||"en cours"})) { toast("Contrat enregistré"); if (!existing) go({s:"contract", id}); }
+    if (await store.save(id, {kind:"contract", title:v.title.trim(), clientId:cid, amount:v.amount, startDate:v.startDate, endDate:v.endDate||"", status:e.status||"en cours"})) { toast("Contrat enregistré"); if (!existing) { if (opts.onCreated) await opts.onCreated(id); else go({s:"contract", id}); } }
   }, danger: existing && realOnly(existing.id) ? {label:"Supprimer le contrat", onClick: async()=>{ if (await store.remove(existing.id)) { toast("Contrat supprimé"); back(); } }} : null});
 }
 function contactForm(existing){
@@ -2145,8 +2206,15 @@ document.addEventListener("click", e => {
     exportCsv, exportJson, testPush, mmImport: mmImportSheet,
     validQuick: async () => { let p = get(id); if (!p) return;
       if (!p.contactId && !p.noContact) { if (!(await askPerson(p))) return; p = get(id); }
-      if (await validatePending(p, true)) toast("Opération validée"); },
+      const r = await validatePending(p, true); if (r) toast("Opération validée" + (r.contractId ? contractToast(r.contractId, p.type) : "")); },
     pendPerson: async () => { const p = get(id); if (p) await askPerson(p); },
+    pendContract: async () => { const p = get(id); if (!p) return; const sg = mmSuggest(p);
+      const attach = async k => { const q = get(id); if (!q) return; const {id:_, ...body} = q;
+      const upd = {...body, contractId: k || "", noContract: !k};
+      if (k && p.type === "in" && !q.contactId && !q.noContact && get(k).clientId) upd.contactId = get(k).clientId;
+      await store.save(id, upd); };
+      const k = await pickContract({type: p.type, amount: p.amount, clientId: sg.contactId, current: sg.contractId, onNew: kid => attach(kid)});
+      if (k !== undefined) await attach(k); },
     validEdit: () => { const p = get(id); if (p) validatePending(p, false); },
     validDrop: async () => { const p = get(id); if (!p) return;
       const keys = [...(settings().ignoredKeys || []), p.srcKey].filter(Boolean).slice(-500);
