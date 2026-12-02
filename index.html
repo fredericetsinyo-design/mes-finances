@@ -237,6 +237,10 @@ nav.tabs .plus span{width:52px;height:52px;border-radius:17px;background:var(--b
 .segf{display:flex;gap:8px;flex-wrap:wrap}
 .segf button{flex:1;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 8px;font-weight:700;font-size:14px;min-width:0}
 .segf button[aria-pressed="true"]{background:var(--brand);color:#fff;border-color:var(--brand)}
+.segf.dir button{padding:8px;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--muted)}
+.segf.dir button svg.i{width:16px;height:16px}
+.segf.dir button[data-v="in"][aria-pressed="true"]{background:var(--good-soft);color:var(--good);border-color:var(--good)}
+.segf.dir button[data-v="out"][aria-pressed="true"]{background:var(--bad-soft);color:var(--bad);border-color:var(--bad)}
 .err{color:var(--bad);font-size:13px;margin:0}
 .menu{display:flex;flex-direction:column;gap:6px}
 .menu button{display:grid;grid-template-columns:42px 1fr;gap:12px;align-items:center;border:0;background:var(--bg);border-radius:14px;padding:10px 12px;text-align:left}
@@ -1407,7 +1411,7 @@ function findDup(x){
 }
 function pendingList(){ return list("pending", null, state.docs).sort((a,b) => b.date.localeCompare(a.date) || (b.createdAt||0)-(a.createdAt||0)); }
 async function addPendingFromText(text, op){
-  const have = new Set([...list("pending", null, state.docs).map(x => x.srcKey), ...list("tx", t => t.srcKey, state.docs).map(t => t.srcKey)]);
+  const have = new Set([...list("pending", null, state.docs).map(x => x.srcKey), ...list("tx", t => t.srcKey, state.docs).map(t => t.srcKey), ...(settings().ignoredKeys || [])]);
   const found = mmSplit(text).map(x => mmParse(x, op)).filter(Boolean);
   const fresh = found.filter(x => !have.has(x.srcKey) && (have.add(x.srcKey), true));
   fresh.forEach(x => { const d = findDup(x); if (d) { x.dupOf = d.id; x.dupNote = `${d.note || catName(d.space, d.type, d.cat)} · ${dateTxt(d.date,{day:"numeric",month:"short"})}`; } });
@@ -1455,7 +1459,7 @@ async function validatePending(p, quick){
 }
 SCREENS.valider = () => {
   const ps = pendingList();
-  const easy = ps.filter(x => x.nature!=="retrait" && x.nature!=="depot" && !x.dupOf).length;
+  const easy = ps.filter(x => !(x.dupOf && state.docs.has(x.dupOf))).length;
   return subHero("À valider", "Opérations lues sur tes captures de SMS") + `<div class="panel">
     <div class="btns"><button class="btn" data-act="mmImport">${ic("scan")}Nouvelle capture</button>${easy > 1 ? `<button class="btn soft" data-act="validAll">${ic("check")}Tout valider (${easy})</button>` : ""}</div>
     ${ps.length ? ps.map(p => { const sg = mmSuggest(p); return `<section class="card">
@@ -1463,7 +1467,7 @@ SCREENS.valider = () => {
         <b class="num" style="font-size:17px;color:${p.type==="in"?"var(--good)":"var(--ink)"};white-space:nowrap">${p.type==="in"?"+":"−"} ${money(p.amount)}</b></div>
       <p class="small muted num" style="margin:0">${esc(catName(sg.space, p.type, sg.cat))} · ${esc(SPACE_SHORT[sg.space])}${p.accountId && get(p.accountId) ? ` · ${esc(get(p.accountId).bank)}${get(p.accountId).last4 ? " ••" + esc(get(p.accountId).last4) : ""}` : ""}${p.fee ? ` · frais ${money(p.fee)}` : ""}${p.balance ? ` · nouveau solde ${money(p.balance)}` : ""}</p>
       ${p.dupOf && state.docs.has(p.dupOf) ? `<p class="small" style="margin:0;color:var(--warn)">Semble déjà enregistrée : ${esc(p.dupNote || "")}. Tu peux l'ignorer.</p>` : ""}
-      ${p.nature==="retrait"||p.nature==="depot" ? `<p class="small" style="margin:0;color:var(--warn)">Un ${p.nature==="retrait"?"retrait":"dépôt"} déplace ton propre argent : ce n'est en général ni une dépense ni un revenu.</p>` : ""}
+      <div class="segf dir" role="group" aria-label="Sens de l'opération"><button type="button" data-act="pendType" data-id="${esc(p.id)}" data-v="in" aria-pressed="${p.type==="in"}">${ic("down")} Entrée (crédit)</button><button type="button" data-act="pendType" data-id="${esc(p.id)}" data-v="out" aria-pressed="${p.type==="out"}">${ic("up")} Dépense (débit)</button></div>
       <details><summary class="small muted" style="cursor:pointer">Texte lu</summary><p class="small muted" style="margin:6px 0 0">${esc(p.raw)}</p></details>
       <div class="btns"><button class="btn" data-act="validQuick" data-id="${esc(p.id)}">${ic("check")}Valider</button><button class="btn soft" data-act="validEdit" data-id="${esc(p.id)}">${ic("edit")}Corriger</button><button class="btn ghost" data-act="validDrop" data-id="${esc(p.id)}">Ignorer</button></div></section>`; }).join("")
       : `<section class="card"><p class="empty">Rien à valider. Envoie une capture de tes SMS T-Money, Flooz ou de ta banque pour préparer tes opérations.</p></section>`}
@@ -2029,8 +2033,12 @@ document.addEventListener("click", e => {
     exportCsv, exportJson, testPush, mmImport: mmImportSheet,
     validQuick: async () => { const p = get(id); if (p && await validatePending(p, true)) toast("Opération validée"); },
     validEdit: () => { const p = get(id); if (p) validatePending(p, false); },
-    validDrop: async () => { if (!el.dataset.armed) { el.dataset.armed = "1"; el.textContent = "Confirmer"; return; } if (await store.remove(id)) toast("Opération ignorée"); },
-    validAll: async () => { if (!el.dataset.armed) { el.dataset.armed = "1"; el.lastChild.textContent = "Appuie encore pour valider"; return; } let n = 0; for (const p of pendingList().filter(x => x.nature!=="retrait" && x.nature!=="depot" && !(x.dupOf && state.docs.has(x.dupOf)))) if (await validatePending(p, true)) n++; toast(`${n} opération${n>1?"s":""} validée${n>1?"s":""}` + (pendingList().length ? " · les retraits, dépôts et doublons possibles restent à trier" : "")); }, legacy: () => { ls.del("mf5-legacy-done"); offerLegacy(); },
+    validDrop: async () => { const p = get(id); if (!p) return;
+      const keys = [...(settings().ignoredKeys || []), p.srcKey].filter(Boolean).slice(-500);
+      if (await store.remove(id)) { await saveSettings({ignoredKeys: keys}); toast("Opération ignorée"); } },
+    pendType: async () => { const p = get(id); if (!p || p.type === v) return; const {id:_, ...body} = p;
+      await store.save(id, {...body, type:v, cat:undefined}); },
+    validAll: async () => { if (!el.dataset.armed) { el.dataset.armed = "1"; el.lastChild.textContent = "Appuie encore pour valider"; return; } let n = 0; for (const p of pendingList().filter(x => !(x.dupOf && state.docs.has(x.dupOf)))) if (await validatePending(p, true)) n++; toast(`${n} opération${n>1?"s":""} validée${n>1?"s":""}` + (pendingList().length ? " · les doublons possibles restent à trier" : "")); }, legacy: () => { ls.del("mf5-legacy-done"); offerLegacy(); },
     editTx: () => { const t = get(id); if (t) txForm({}, t); },
     newDebt: () => debtForm(null, id),
     editDebt: () => { if (realOnly(id)) debtForm(get(id)); else toast("C'est un exemple."); },
