@@ -241,6 +241,9 @@ nav.tabs .plus span{width:52px;height:52px;border-radius:17px;background:var(--b
 .segf.dir button svg.i{width:16px;height:16px}
 .segf.dir button[data-v="in"][aria-pressed="true"]{background:var(--good-soft);color:var(--good);border-color:var(--good)}
 .segf.dir button[data-v="out"][aria-pressed="true"]{background:var(--bad-soft);color:var(--bad);border-color:var(--bad)}
+.segf.acct button{padding:8px 6px;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--muted)}
+.segf.acct button svg.i{width:16px;height:16px}
+.segf.acct button[aria-pressed="true"]{background:var(--a);border-color:var(--a);color:#fff}
 .err{color:var(--bad);font-size:13px;margin:0}
 .menu{display:flex;flex-direction:column;gap:6px}
 .menu button{display:grid;grid-template-columns:42px 1fr;gap:12px;align-items:center;border:0;background:var(--bg);border-radius:14px;padding:10px 12px;text-align:left}
@@ -1397,6 +1400,10 @@ function mmSuggest(p){
   let space = prev ? prev.space : state.space, cat = prev ? prev.cat : (p.type === "in" ? "autres_in" : "autres");
   if (!prev && p.loan) { space = "perso"; cat = "pret"; }
   if (!prev && p.type === "in" && /salaire|\bpaie\b|salary|traitement/i.test((p.label || "") + " " + (p.raw || ""))) { space = "perso"; cat = "salaire"; }
+  if (p.space && p.space !== space) { space = p.space;
+    const same = txs(t => t.space === space && t.type === p.type && ((c && t.contactId === c.id) || (p.name && (t.note||"").toLowerCase().includes(p.name.toLowerCase()))))[0];
+    cat = same ? same.cat : (p.type === "in" ? (space === "lambano" ? "dons" : "autres_in") : "autres"); }
+  if (!catList(space, p.type).some(([k]) => k === cat)) cat = p.type === "in" ? "autres_in" : "autres";
   const who = (c && c.name) || p.name || (p.phone ? p.phone.replace(/(\d{2})(?=\d)/g, "$1 ") : "");
   const lbl = p.label ? p.label.charAt(0).toUpperCase() + p.label.slice(1).toLowerCase() : "";
   const note = lbl || {recu:`Reçu de ${who}`, envoi:`Envoi à ${who}`, paiement:`Paiement ${who}`, retrait:"Retrait d'argent", depot:"Dépôt d'argent", debit:`Débit ${p.op}`, credit:`Crédit ${p.op}`, autre:`${p.op}`}[p.nature].replace(/\s+$/, "").replace(/ (de|à)$/, "");
@@ -1468,6 +1475,7 @@ SCREENS.valider = () => {
       <p class="small muted num" style="margin:0">${esc(catName(sg.space, p.type, sg.cat))} · ${esc(SPACE_SHORT[sg.space])}${p.accountId && get(p.accountId) ? ` · ${esc(get(p.accountId).bank)}${get(p.accountId).last4 ? " ••" + esc(get(p.accountId).last4) : ""}` : ""}${p.fee ? ` · frais ${money(p.fee)}` : ""}${p.balance ? ` · nouveau solde ${money(p.balance)}` : ""}</p>
       ${p.dupOf && state.docs.has(p.dupOf) ? `<p class="small" style="margin:0;color:var(--warn)">Semble déjà enregistrée : ${esc(p.dupNote || "")}. Tu peux l'ignorer.</p>` : ""}
       <div class="segf dir" role="group" aria-label="Sens de l'opération"><button type="button" data-act="pendType" data-id="${esc(p.id)}" data-v="in" aria-pressed="${p.type==="in"}">${ic("down")} Entrée (crédit)</button><button type="button" data-act="pendType" data-id="${esc(p.id)}" data-v="out" aria-pressed="${p.type==="out"}">${ic("up")} Dépense (débit)</button></div>
+      <div class="segf acct" role="group" aria-label="Compte de l'opération">${SPACES.map(k => `<button type="button" data-act="pendSpace" data-id="${esc(p.id)}" data-v="${k}" aria-pressed="${sg.space===k}" style="--a:${ACCT[k].color}">${ic(ACCT[k].icon)} ${SPACE_SHORT[k]}</button>`).join("")}</div>
       <details><summary class="small muted" style="cursor:pointer">Texte lu</summary><p class="small muted" style="margin:6px 0 0">${esc(p.raw)}</p></details>
       <div class="btns"><button class="btn" data-act="validQuick" data-id="${esc(p.id)}">${ic("check")}Valider</button><button class="btn soft" data-act="validEdit" data-id="${esc(p.id)}">${ic("edit")}Corriger</button><button class="btn ghost" data-act="validDrop" data-id="${esc(p.id)}">Ignorer</button></div></section>`; }).join("")
       : `<section class="card"><p class="empty">Rien à valider. Envoie une capture de tes SMS T-Money, Flooz ou de ta banque pour préparer tes opérations.</p></section>`}
@@ -2036,6 +2044,7 @@ document.addEventListener("click", e => {
     validDrop: async () => { const p = get(id); if (!p) return;
       const keys = [...(settings().ignoredKeys || []), p.srcKey].filter(Boolean).slice(-500);
       if (await store.remove(id)) { await saveSettings({ignoredKeys: keys}); toast("Opération ignorée"); } },
+    pendSpace: async () => { const p = get(id); if (!p || p.space === v) return; const {id:_, ...body} = p; await store.save(id, {...body, space:v}); },
     pendType: async () => { const p = get(id); if (!p || p.type === v) return; const {id:_, ...body} = p;
       await store.save(id, {...body, type:v, cat:undefined}); },
     validAll: async () => { if (!el.dataset.armed) { el.dataset.armed = "1"; el.lastChild.textContent = "Appuie encore pour valider"; return; } let n = 0; for (const p of pendingList().filter(x => !(x.dupOf && state.docs.has(x.dupOf)))) if (await validatePending(p, true)) n++; toast(`${n} opération${n>1?"s":""} validée${n>1?"s":""}` + (pendingList().length ? " · les doublons possibles restent à trier" : "")); }, legacy: () => { ls.del("mf5-legacy-done"); offerLegacy(); },
