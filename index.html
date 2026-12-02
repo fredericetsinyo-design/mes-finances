@@ -40,8 +40,20 @@
   --c1:#6F95F0; --c2:#F2AC4B; --c3:#4CC98F; --c4:#F27A7E; --c5:#A98CF0; --c6:#4FC3D4; --c7:#E68CBF; --c8:#B0C766; --c9:#9AA2B8;
   --shadow:0 6px 18px rgb(0 0 0 / .25); color-scheme:dark}
 
+/* Couleur propre à chaque compte */
+:root{--acc-perso:#2D53B5;--acc-lambano:#7A4BC4;--acc-pro:#0E7C6B}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--acc-perso:#5B83E6;--acc-lambano:#A27BE8;--acc-pro:#33B39E}}
+:root[data-theme="dark"]{--acc-perso:#5B83E6;--acc-lambano:#A27BE8;--acc-pro:#33B39E}
+:root[data-acct="lambano"]{--brand:#7A4BC4;--brand-2:#4E2C86;--brand-soft:#EFE7FB}
+:root[data-acct="pro"]{--brand:#0E7C6B;--brand-2:#0A4F45;--brand-soft:#DCF1EC}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"])[data-acct="lambano"]{--brand:#9A72E0;--brand-2:#5A3596;--brand-soft:#2A2142}
+  :root:not([data-theme="light"])[data-acct="pro"]{--brand:#2FA893;--brand-2:#0F5E52;--brand-soft:#123A33}}
+:root[data-theme="dark"][data-acct="lambano"]{--brand:#9A72E0;--brand-2:#5A3596;--brand-soft:#2A2142}
+:root[data-theme="dark"][data-acct="pro"]{--brand:#2FA893;--brand-2:#0F5E52;--brand-soft:#123A33}
 html{-webkit-text-size-adjust:100%}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -57,6 +69,31 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 .segw button{border:0;background:transparent;color:rgb(255 255 255 / .8);padding:7px 12px;border-radius:9px;font-weight:700;font-size:13px}
 .segw button[aria-pressed="true"]{background:#fff;color:var(--brand-2)}
 .segw.full{display:grid;grid-template-columns:repeat(3,1fr)}
+.acctbtn{border:0;background:rgb(255 255 255 / .16);color:#fff;border-radius:12px;padding:8px 12px;font-weight:700;font-size:13.5px;display:inline-flex;gap:8px;align-items:center;min-width:0;max-width:100%}
+.acctbtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acctbtn svg.i{width:18px;height:18px;flex:none}
+.acctrow{display:flex;gap:10px;align-items:center}
+.acctrow .acctbtn{flex:1;justify-content:flex-start;padding:10px 12px}
+.acctrow .acctbtn svg.i:last-child{margin-left:auto;opacity:.8}
+.chooser{padding-bottom:46px}
+.chooser h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em}
+.chooser p{margin:0;font-size:14px;color:rgb(255 255 255 / .82)}
+.acard{border:0;text-align:left;background:var(--surface);border-radius:20px;padding:16px;box-shadow:var(--shadow);display:grid;grid-template-columns:52px 1fr auto;gap:14px;align-items:center;width:100%;position:relative;overflow:hidden}
+.acard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--a)}
+.acard .aico{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--a);color:#fff}
+.acard .aico svg.i{width:26px;height:26px}
+.acard .t{min-width:0}.acard .t b{display:block;font-size:16px;font-weight:800}
+.acard .t span{display:block;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acard .a{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.acard .a b{font-size:15.5px;font-weight:800;white-space:nowrap}.acard .a span{font-size:11.5px;color:var(--muted)}
+.acard.dash{--a:var(--ink)}
+.acard.dash .aico{color:var(--surface)}
+.card > h2{margin:0;font-size:16.5px;font-weight:800;letter-spacing:-.01em}
+.accline{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left}
+.accline:first-of-type{border-top:0;padding-top:0}
+.accline i{width:12px;height:12px;border-radius:4px;display:block}
+.accline b{display:block;font-size:14.5px}.accline span{display:block;font-size:12.5px;color:var(--muted)}
+.tag{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:99px;background:var(--sunk);color:var(--muted);margin-left:6px;vertical-align:1px}
 .subhero .segw button{padding:7px 9px;font-size:12.5px}
 .who{display:flex;gap:11px;align-items:center;min-width:0}
 .who .hi{font-size:12.5px;color:rgb(255 255 255 / .75);display:block}
@@ -258,6 +295,9 @@ const METHODS = ["Espèces","T-Money","Flooz","Banque","Carte"];
 const SPACES = ["perso","lambano","pro"];
 const SPACE_NAME = {perso:"Personnel", lambano:"Lambano", pro:"Berekia Multiservices"};
 const SPACE_SHORT = {perso:"Perso", lambano:"Lambano", pro:"Berekia"};
+const ACCT = {perso:{icon:"user", sub:"Mes finances personnelles", color:"var(--acc-perso)"},
+  lambano:{icon:"church", sub:"Cotisations, dons, offrandes et dépenses", color:"var(--acc-lambano)"},
+  pro:{icon:"camera", sub:"Photo, vidéo, livestream · contrats, impôts", color:"var(--acc-pro)"}};
 const IN_L = sp => sp==="lambano" ? "Entrées" : "Revenus", OUT_L = sp => sp==="lambano" ? "Sorties" : "Dépenses";
 const P = {
   wallet:"M3 7h15a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 7l12-4v4M16 13.5h2",
@@ -686,45 +726,61 @@ function taxPeriodInfo(t, p){
 function taxOpen(){ const r = []; list("tax").forEach(t => periodsOf(t).forEach(p => { const i = taxPeriodInfo(t,p); if (i.ended && i.rest>0) r.push({t, ...i}); })); return r.sort((a,b)=>a.dueDate.localeCompare(b.dueDate)); }
 const taxDesc = t => `${t.base==="fixe" ? money(t.fixed||0) : (t.rate||0) + " % " + (t.base==="ca" ? "du chiffre d'affaires" : "du bénéfice")}${t.base==="benefice"&&t.minRate?` (min. ${t.minRate} % du CA)`:""} · ${PERIOD_L[t.period].toLowerCase()}`;
 
-function reminders(){
+function reminders(sp){
+  const all = allReminders();
+  return sp ? all.filter(r => r.sp === sp || r.sp === "*") : all;
+}
+function allReminders(){
   const out = [], s = settings(), lim = addDays(TODAY, Math.max(3, s.remindDays||3));
   const pn = me && !state.demo ? pendingList().length : 0;
-  if (pn) out.push({icon:"inbox", tone:"info", title:`${pn} opération${pn>1?"s":""} Mobile Money à valider`, sub:"Lues sur tes captures, pas encore comptées", go:{s:"valider"}, date:"0000"});
+  if (pn) out.push({icon:"inbox", tone:"info", title:`${pn} opération${pn>1?"s":""} Mobile Money à valider`, sub:"Lues sur tes captures, pas encore comptées", go:{s:"valider"}, date:"0000", sp:"*"});
   list("debt").forEach(d => { const di = debtInfo(d); if (di.rest>0 && d.dueDate && d.dueDate <= lim) out.push({icon: d.direction==="owe"?"up":"down", tone: d.dueDate<TODAY?"bad":"warn",
     title: d.direction==="owe" ? `Rembourser ${contactName(d.contactId)}` : `${contactName(d.contactId)} doit te rembourser`,
-    sub: `${money(di.rest)} · ${d.dueDate<TODAY?"en retard depuis le":"échéance le"} ${dateTxt(d.dueDate,{day:"numeric",month:"short"})}`, go:{s:"debt",id:d.id}, date:d.dueDate}); });
+    sub: `${money(di.rest)} · ${d.dueDate<TODAY?"en retard depuis le":"échéance le"} ${dateTxt(d.dueDate,{day:"numeric",month:"short"})}`, go:{s:"debt",id:d.id}, date:d.dueDate, sp:"perso"}); });
   list("loan").forEach(l => { const li = loanInfo(l), cur = ymOf(NOW), due = li.rows.filter(r => r.date.slice(0,7) <= cur).length, late = due - li.k;
     if (isAutoDebit(l)) { const r = li.rows.find(x => x.date <= TODAY && x.date >= addDays(TODAY,-2));
-      if (r && li.k >= r.i) out.push({icon:"check", tone:"ok", title:`Prêt · ${l.label}`, sub:`Échéance de ${monthName(r.date.slice(0,7),{month:"long"})} prélevée : ${money(li.monthly)}`, go:{s:"loan",id:l.id}, date:r.date});
+      if (r && li.k >= r.i) out.push({icon:"check", tone:"ok", title:`Prêt · ${l.label}`, sub:`Échéance de ${monthName(r.date.slice(0,7),{month:"long"})} prélevée : ${money(li.monthly)}`, go:{s:"loan",id:l.id}, date:r.date, sp:"perso"});
       return; }
     if (late <= 0 || (NOW.getDate() < 20 && late < 2)) return;
     out.push({icon:"bank", tone: late >= 2 ? "bad" : "warn", title:`Prêt · ${l.label}`,
       sub: late === 1 ? `Échéance de ${monthName(cur,{month:"long"})} : ${money(li.monthly)} à payer` : `${late} échéances à payer : ${money(li.monthly*late)}`,
-      go:{s:"loan",id:l.id}, date: cur + "-20"}); });
+      go:{s:"loan",id:l.id}, date: cur + "-20", sp:"perso"}); });
   const pm = shiftYM(ymOf(NOW),-1), tc = titheCalc(pm);
-  if (tc.rest>0) out.push({icon:"church", tone:"gold", title:`Dîme de ${monthName(pm,{month:"long"})}`, sub:`${money(tc.rest)} à donner (${settings().tithePct} % du bénéfice)`, go:{s:"dime"}, date:pm+"-28"});
-  taxOpen().forEach(i => { if (i.dueDate <= lim) out.push({icon:"receipt", tone: i.dueDate<TODAY?"bad":"warn", title:`${i.t.name} · ${i.label}`, sub:`${money(i.rest)} · ${i.dueDate<TODAY?"en retard depuis le":"à payer avant le"} ${dateTxt(i.dueDate,{day:"numeric",month:"short"})}`, go:{s:"impots"}, date:i.dueDate}); });
-  list("contract", c => c.status!=="terminé").forEach(c => { const ci = contractInfo(c); if (c.endDate && c.endDate < TODAY && ci.rest>0) out.push({icon:"contract", tone:"warn", title:`Solde client · ${c.title}`, sub:`${money(ci.rest)} restent à encaisser`, go:{s:"contract",id:c.id}, date:c.endDate}); });
+  if (tc.rest>0) out.push({icon:"church", tone:"gold", title:`Dîme de ${monthName(pm,{month:"long"})}`, sub:`${money(tc.rest)} à donner (${settings().tithePct} % du bénéfice)`, go:{s:"dime"}, date:pm+"-28", sp:"perso"});
+  taxOpen().forEach(i => { if (i.dueDate <= lim) out.push({icon:"receipt", tone: i.dueDate<TODAY?"bad":"warn", title:`${i.t.name} · ${i.label}`, sub:`${money(i.rest)} · ${i.dueDate<TODAY?"en retard depuis le":"à payer avant le"} ${dateTxt(i.dueDate,{day:"numeric",month:"short"})}`, go:{s:"impots"}, date:i.dueDate, sp:"pro"}); });
+  list("contract", c => c.status!=="terminé").forEach(c => { const ci = contractInfo(c); if (c.endDate && c.endDate < TODAY && ci.rest>0) out.push({icon:"contract", tone:"warn", title:`Solde client · ${c.title}`, sub:`${money(ci.rest)} restent à encaisser`, go:{s:"contract",id:c.id}, date:c.endDate, sp:"pro"}); });
+  // Budgets dépassés ce mois-ci, dans chaque compte
+  const ymNow = ymOf(NOW);
+  list("budget", b => b.limit > 0).forEach(b => { const spent = txs(t => t.space===b.space && t.type==="out" && t.cat===b.cat && t.date.startsWith(ymNow)).reduce((x,t)=>x+t.amount,0);
+    if (spent > b.limit) out.push({icon:"target", tone:"bad", title:`Budget dépassé · ${catName(b.space,"out",b.cat)}`, sub:`${money(spent)} sur ${money(b.limit)} ce mois-ci`, go:{s:"budgets"}, date:ymNow+"-31", sp:b.space}); });
+  out.forEach(r => { if (r.sp && r.sp !== "*") r.go.sp = r.sp; });
   return out.sort((a,b)=>a.date.localeCompare(b.date));
 }
 
 /* ================= Navigation ================= */
 const top = () => state.stack[state.stack.length-1];
 const go = (scr) => { state.stack.push(scr); render(); window.scrollTo(0,0); };
-const back = () => { if (state.stack.length>1) state.stack.pop(); render(); window.scrollTo(0,0); };
+const back = () => { if (state.stack.length>1) state.stack.pop(); else if (!["home","comptes","dashboard"].includes(top().s)) state.stack = [{s:"home"}]; render(); window.scrollTo(0,0); };
 const tab = t => { state.stack = [{s:t}]; render(); window.scrollTo(0,0); };
 
+const outside = () => ["comptes","dashboard"].includes(state.stack[0].s);
 function render(){
   const scr = top(); const fn = SCREENS[scr.s] || SCREENS.home;
+  try { document.documentElement.dataset.acct = outside() ? "" : state.space; } catch(e){}
   let html; try { html = fn(scr); } catch(e){ console.error(e); state.stack = [{s:"home"}]; html = SCREENS.home({s:"home"}); }
-  $("#app").innerHTML = html + navBar();
+  $("#app").innerHTML = html + (outside() ? "" : navBar());
 }
+const NAV = {perso:[["home","home","Accueil"],["registre","book","Registre"],["epargne","piggy","Épargne"],["plus","grid","Plus"]],
+  lambano:[["home","home","Accueil"],["ops","swap","Opérations"],["budgets","target","Budgets"],["plus","grid","Plus"]],
+  pro:[["home","home","Accueil"],["contrats","contract","Contrats"],["impots","receipt","Impôts"],["plus","grid","Plus"]]};
 function navBar(){
-  const root = state.stack[0].s;
-  const b = (t,icon,l) => `<button data-act="tab" data-v="${t}" ${root===t?'aria-current="page"':""}>${ic(icon)}${l}</button>`;
-  return `<nav class="tabs" aria-label="Sections"><div class="in">${b("home","home","Accueil")}${b("registre","book","Registre")}
-    <button class="plus" data-act="addMenu" aria-label="Ajouter"><span>${ic("plus")}</span></button>${b("contrats","contract","Contrats")}${b("plus","grid","Plus")}</div></nav>`;
+  const root = state.stack[0].s, n = NAV[state.space] || NAV.perso;
+  const b = ([t,icon,l]) => `<button data-act="tab" data-v="${t}" ${root===t?'aria-current="page"':""}>${ic(icon)}${l}</button>`;
+  return `<nav class="tabs" aria-label="Sections"><div class="in">${b(n[0])}${b(n[1])}
+    <button class="plus" data-act="addMenu" aria-label="Ajouter"><span>${ic("plus")}</span></button>${b(n[2])}${b(n[3])}</div></nav>`;
 }
+function chooser(){ state.stack = [{s:"comptes"}]; render(); window.scrollTo(0,0); }
+function enterAcct(k){ if (k === "dashboard") state.stack = [{s:"dashboard"}]; else { state.space = k; saveUI(); state.filter = "all"; state.stack = [{s:"home"}]; } render(); window.scrollTo(0,0); }
 function subHero(title, sub, opts={}){
   return `<header class="hero subhero"><div class="hrow"><button class="iconbtn" data-act="back" aria-label="Retour">${ic("back")}</button>${opts.right||""}</div>
     <div><h1>${esc(title)}</h1>${sub?`<p>${sub}</p>`:""}</div>${opts.extra||""}</header>`;
@@ -736,7 +792,8 @@ const profileBtn = () => `<button data-act="go" data-v="profil" style="border:0;
 const sampleBanner = () => state.demo ? `<div class="banner" style="display:flex;flex-direction:column;gap:10px"><span><b>Mode découverte.</b> Ces chiffres sont fictifs. Crée ton compte pour enregistrer tes propres données.</span><button class="btn" data-act="startCreate">Créer mon compte</button></div>`
   : usingSamples() && state.mode!=="pending" ? `<div class="banner"><b>Exemples affichés.</b> Ces chiffres sont fictifs. Dès que tu enregistres ta première opération, dette, contrat ou compte, ils disparaissent.</div>` : "";
 const monthNav = () => `<div class="mnav"><button data-act="month" data-v="-1" aria-label="Mois précédent">‹</button><span class="num">${esc(monthName(state.month))}</span><button data-act="month" data-v="1" aria-label="Mois suivant" ${state.month>=ymOf(NOW)?"disabled style='opacity:.3'":""}>›</button></div>`;
-const spaceSeg = (full) => `<div class="segw${full?" full":""}" role="group" aria-label="Espace">${SPACES.map(k => `<button data-act="space" data-v="${k}" aria-pressed="${state.space===k}">${SPACE_SHORT[k]}</button>`).join("")}</div>`;
+const acctBtn = () => `<button class="acctbtn" data-act="chooser" aria-label="Changer de compte">${ic(ACCT[state.space].icon)}<span>${esc(SPACE_NAME[state.space])}</span>${ic("swap")}</button>`;
+const spaceSeg = (full) => full ? `<div class="acctrow">${acctBtn()}<button class="iconbtn" data-act="enter" data-v="dashboard" aria-label="Tableau de bord">${ic("chart")}</button></div>` : acctBtn();
 
 /* ================= Rows ================= */
 function txRow(t){
@@ -761,7 +818,7 @@ const SCREENS = {};
 
 SCREENS.home = () => {
   const mtx = txs(t => t.space===state.space && t.date.startsWith(state.month));
-  const t = totals(mtx), rem = reminders(), s = settings(), sp = state.space;
+  const t = totals(mtx), rem = reminders(state.space), s = settings(), sp = state.space;
   const shown = state.filter==="all" ? mtx : mtx.filter(x=>x.type===state.filter);
   const first = (s.name || "").trim().split(/\s+/)[0] || "";
   const q = (act, icon, label, v="", id="") => `<button data-act="${act}" data-v="${v}" ${id?`data-id="${id}"`:""}><span class="q">${ic(icon)}</span>${label}</button>`;
@@ -805,12 +862,70 @@ SCREENS.home = () => {
   return h + `</div>`;
 };
 const titheBaseL = b => b==="global" ? "perso + Berekia" : b==="pro" ? "Berekia" : "perso";
-function remList(rem){
+function remList(rem, showAcct){
   if (!rem.length) return `<p class="empty">Aucun rappel pour le moment.</p>`;
   const tone = {bad:["var(--bad-soft)","var(--bad)"],warn:["var(--warn-soft)","var(--warn)"],gold:["var(--gold-soft)","var(--gold)"],ok:["var(--good-soft)","var(--good)"],info:["var(--brand-soft)","var(--brand)"]};
-  return rem.map(r => `<button class="alert" data-act="goto" data-v='${esc(JSON.stringify(r.go))}'><span class="ico" style="background:${tone[r.tone][0]};color:${tone[r.tone][1]}">${ic(r.icon)}</span><span style="min-width:0"><b>${esc(r.title)}</b><span class="num">${esc(r.sub)}</span></span>${ic("chev")}</button>`).join("");
+  return rem.map(r => `<button class="alert" data-act="goto" data-v='${esc(JSON.stringify(r.go))}'><span class="ico" style="background:${tone[r.tone][0]};color:${tone[r.tone][1]}">${ic(r.icon)}</span><span style="min-width:0"><b>${esc(r.title)}${showAcct && r.sp && r.sp!=="*" ? `<span class="tag">${SPACE_SHORT[r.sp]}</span>` : ""}</b><span class="num">${esc(r.sub)}</span></span>${ic("chev")}</button>`).join("");
 }
-SCREENS.rappels = () => subHero("Rappels", "Remboursements, prêt, dîme, impôts et soldes clients") + `<div class="panel"><section class="card">${remList(reminders())}</section>
+/* --- Choix du compte --- */
+const monthTotals = (k, ym) => totals(txs(t => t.space===k && t.date.startsWith(ym)));
+SCREENS.comptes = () => {
+  const s = settings(), first = (s.name || "").trim().split(/\s+/)[0] || "", ym = ymOf(NOW);
+  const card = k => { const t = monthTotals(k, ym), n = reminders(k).filter(r => r.sp === k).length;
+    return `<button class="acard" data-act="enter" data-v="${k}" style="--a:${ACCT[k].color}"><span class="aico">${ic(ACCT[k].icon)}</span>
+      <span class="t"><b>${esc(SPACE_NAME[k])}</b><span>${esc(ACCT[k].sub)}</span></span>
+      <span class="a num"><b style="color:${t.net<0?"var(--bad)":"var(--ink)"}">${t.net<0?"−":"+"}${fmt(Math.abs(t.net))} F</b><span>${esc(monthName(ym,{month:"long"}))}</span>${n ? `<span class="pill warn">${n} à voir</span>` : ""}</span></button>`; };
+  return `<header class="hero chooser"><div class="hrow"><div class="who">${profileBtn()}<div style="min-width:0"><span class="hi">Bonjour${first?",":""}</span><b class="hn">${esc(first || "Bienvenue")}</b></div></div>
+      <div class="hicons"><button class="iconbtn" data-act="go" data-v="profil" aria-label="Profil et réglages">${ic("settings")}</button></div></div>
+    <div><h1>Choisis un compte</h1><p>Chaque compte a ses propres opérations, budgets et rappels.</p></div>${syncChip()}</header>
+    <div class="panel">${sampleBanner()}${SPACES.map(card).join("")}
+      <button class="acard dash" data-act="enter" data-v="dashboard"><span class="aico">${ic("chart")}</span><span class="t"><b>Tableau de bord</b><span>L'état des trois comptes en un coup d'œil</span></span><span class="a">${ic("chev")}</span></button></div>`;
+};
+
+/* --- Tableau de bord consolidé --- */
+SCREENS.dashboard = () => {
+  const ym = state.month, per = SPACES.map(k => ({k, ...monthTotals(k, ym)}));
+  const tot = per.reduce((a,x) => ({in:a.in+x.in, out:a.out+x.out, net:a.net+x.net}), {in:0,out:0,net:0});
+  const bank = list("account").reduce((x,a) => x+accBalance(a), 0), sav = savingTotal();
+  const loanRest = list("loan").reduce((x,l) => x+loanInfo(l).remaining, 0);
+  const debts = list("debt").map(d => ({...d, ...debtInfo(d)}));
+  const owed = debts.filter(d => d.direction==="owed").reduce((x,d)=>x+d.rest,0), owe = debts.filter(d => d.direction==="owe").reduce((x,d)=>x+d.rest,0);
+  const taxes = taxOpen().reduce((x,i)=>x+i.rest,0), toCash = list("contract", c => c.status!=="terminé").reduce((x,c)=>x+contractInfo(c).rest,0);
+  const netWorth = bank + sav + owed + toCash - owe - loanRest - taxes;
+  const rem = reminders(), maxAbs = Math.max(1, ...per.map(x => Math.max(x.in, x.out)));
+  return `<header class="hero"><div class="hrow"><button class="iconbtn" data-act="chooser" aria-label="Retour aux comptes">${ic("back")}</button><b style="font-size:16px">Tableau de bord</b><span style="width:40px"></span></div>
+    <div>${monthNav()}<div class="bal num">${tot.net<0?"−":""}${fmt(Math.abs(tot.net))}<small>F CFA</small></div>
+    <div class="ballbl">Solde du mois, trois comptes · <span class="num">+${fmt(tot.in)} / −${fmt(tot.out)}</span></div>${syncChip()}</div></header>
+    <div class="panel">${sampleBanner()}
+    <section class="card"><h2>Par compte</h2>${per.map(x => `<button class="accline" data-act="enter" data-v="${x.k}"><i style="background:${ACCT[x.k].color}"></i>
+      <span style="min-width:0"><b>${esc(SPACE_NAME[x.k])}</b><span class="num">+${fmt(x.in)} / −${fmt(x.out)}</span>
+      <span class="bar" style="margin-top:6px;display:block"><i style="width:${Math.round(Math.max(x.in,x.out)/maxAbs*100)}%;background:${ACCT[x.k].color}"></i></span></span>
+      <b class="num" style="color:${x.net<0?"var(--bad)":"var(--good)"}">${x.net<0?"−":"+"}${fmt(Math.abs(x.net))} F</b></button>`).join("")}</section>
+    <section class="card"><div class="ch"><h2>Patrimoine</h2><span class="small muted">aujourd'hui</span></div>
+      <div class="kv num"><div><span>Comptes bancaires</span><b>${money(bank)}</b></div><div><span>Épargne</span><b style="color:var(--gold)">${money(sav)}</b></div>
+      <div><span>On me doit</span><b style="color:var(--good)">${money(owed + toCash)}</b></div><div><span>Je dois</span><b style="color:var(--bad)">${money(owe + taxes)}</b></div>
+      <div><span>Prêt restant</span><b style="color:var(--bad)">${money(loanRest)}</b></div><div><span>Situation nette</span><b style="color:${netWorth<0?"var(--bad)":"var(--ink)"}">${netWorth<0?"−":""}${money(Math.abs(netWorth))}</b></div></div>
+      <p class="small muted" style="margin:0">Situation nette = banque + épargne + ce qu'on te doit (registre et contrats) − tes dettes, impôts à payer et capital restant du prêt.</p></section>
+    <section class="card"><div class="ch"><h2>À surveiller</h2>${rem.length > 5 ? `<button class="link" data-act="goto" data-v='${esc(JSON.stringify({s:"rappels", all:true}))}'>Tout voir</button>` : ""}</div>${remList(rem.slice(0,5), true)}</section>
+    <section class="card"><h2>Solde des 6 derniers mois</h2>${netBars()}</section></div>`;
+};
+function netBars(){
+  const months = []; for (let i=5;i>=0;i--) months.push(shiftYM(state.month,-i));
+  const data = months.map(m => SPACES.map(k => monthTotals(k, m).net));
+  const flat = data.flat(), hi = Math.max(0, ...flat), lo = Math.min(0, ...flat), span = Math.max(1, hi - lo);
+  const step = niceStep(span/3), top = Math.ceil(hi/step)*step, bot = Math.floor(lo/step)*step;
+  const W=340,H=180,L=44,B=24,T=8,ch=H-B-T,gw=(W-L)/6,bw=Math.min(11,gw/4.2), y = v => T + (top - v) / (top - bot || 1) * ch;
+  let g = "";
+  for (let v=bot; v<=top+1; v+=step) g += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" ${v===0?'stroke-width="1.6"':""}/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${Math.abs(v)>=1e6?(v/1e6).toLocaleString("fr-FR")+"M":fmt(v/1000)+"k"}</text>`;
+  data.forEach((row,i) => { const cx = L+gw*i+gw/2, cur = months[i]===state.month;
+    row.forEach((v,j) => { const x = cx + (j-1)*(bw+2) - bw/2, y0 = y(Math.max(v,0)), h = Math.abs(y(v) - y(0));
+      g += `<rect x="${x}" y="${y0}" width="${bw}" height="${Math.max(h, v ? 1.5 : 0)}" rx="3" fill="${ACCT[SPACES[j]].color}" opacity="${cur?1:.75}"/>`; });
+    g += `<text x="${cx}" y="${H-6}" text-anchor="middle" style="${cur?"fill:var(--ink);font-weight:800":""}">${esc(monthName(months[i],{month:"short"}).replace(".",""))}</text>`; });
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Solde mensuel de chaque compte sur six mois">${g}</svg></div>
+    <div class="chips small muted" style="gap:14px">${SPACES.map(k => `<span><i class="dot" style="background:${ACCT[k].color}"></i> ${SPACE_SHORT[k]}</span>`).join("")}</div>`;
+}
+
+SCREENS.rappels = (scr) => subHero("Rappels", scr.all ? "Les trois comptes" : esc(SPACE_NAME[state.space])) + `<div class="panel"><section class="card">${remList(scr.all ? reminders() : reminders(state.space), scr.all)}</section>
   <p class="small muted" style="margin:0 4px">Les rappels s'affichent ici et sur l'accueil à chaque ouverture de l'appli.</p></div>`;
 
 SCREENS.ops = () => {
@@ -896,9 +1011,10 @@ SCREENS.plus = () => {
   const totBank = accs.reduce((x,a)=>x+accBalance(a),0), rest = loans.reduce((x,l)=>x+loanInfo(l).remaining,0);
   return rootHero("Plus", "", {right:""}) + `<div class="panel">
     <button class="card" style="border:0;flex-direction:row;align-items:center;text-align:left" data-act="go" data-v="profil">${avatar(s.name||state.email||"Moi", state.photo, 56)}<div style="min-width:0;flex:1"><b style="font-size:16px;display:block">${esc(s.name||"Mon profil")}</b><span class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">${esc(state.email || "Photo, nom, mot de passe")}</span></div>${ic("chev")}</button>
-    <div class="tiles">${tile("banque","bank","Compte bancaire",accs.length?money(totBank):"Ajouter un compte")}${tile("prets","loan","Prêt bancaire",loans.length?money(rest)+" restants":"Suivre un prêt")}
-    ${tile("dime","church","Dîme",s.tithePct+" % du bénéfice")}${tile("contacts","users","Contacts",cs.length+" contact"+(cs.length>1?"s":""))}
-    ${tile("epargne","piggy","Épargne",money(savingTotal()))}${tile("impots","receipt","Impôts Berekia",taxOpen().length?money(taxOpen().reduce((x,i)=>x+i.rest,0))+" à payer":list("tax").length?"À jour":"À configurer")}
+    <div class="tiles"><button class="tile" data-act="chooser"><span class="ico">${ic("swap")}</span><b>Changer de compte</b><span>${esc(SPACE_NAME[state.space])}</span></button><button class="tile" data-act="enter" data-v="dashboard"><span class="ico">${ic("chart")}</span><b>Tableau de bord</b><span>Les 3 comptes</span></button>
+    ${state.space!=="lambano" ? tile("banque","bank","Compte bancaire",accs.length?money(totBank):"Ajouter un compte") : ""}${state.space==="perso" ? tile("prets","loan","Prêt bancaire",loans.length?money(rest)+" restants":"Suivre un prêt") : ""}
+    ${state.space==="perso" ? tile("dime","church","Dîme",s.tithePct+" % du bénéfice") : ""}${tile("contacts","users","Contacts",cs.length+" contact"+(cs.length>1?"s":""))}
+    ${state.space==="perso" ? tile("epargne","piggy","Épargne",money(savingTotal())) + tile("registre","book","Registre","Dettes et créances") : ""}${state.space==="pro" ? tile("impots","receipt","Impôts Berekia",taxOpen().length?money(taxOpen().reduce((x,i)=>x+i.rest,0))+" à payer":list("tax").length?"À jour":"À configurer") + tile("contrats","contract","Contrats","Clients et bénéfices") : ""}${tile("ops","swap","Opérations","Tout le mois")}
     ${tile("valider","inbox","À valider",(me&&!state.demo?pendingList().length:0)+" capture"+((me&&!state.demo?pendingList().length:0)>1?"s":"")+" Mobile Money")}${tile("budgets","target","Budgets","Plafonds du mois")}
     ${tile("bilans","chart","Bilans","Graphiques du mois")}${tile("sync","swap","Synchronisation",me&&!state.demo?(pendingCount()?pendingCount()+" en attente":"À jour"):"Mode découverte")}</div></div>`;
 };
@@ -1243,7 +1359,7 @@ function mmParse(msg, defaultOp){
 function mmSuggest(p){
   const c = p.phone ? contactsReal().find(x => String(x.phone||"").replace(/\D/g, "").slice(-8) === p.phone) : null;
   const prev = txs(t => (c && t.contactId === c.id) || (p.name && (t.note||"").toLowerCase().includes(p.name.toLowerCase()))).find(t => t.type === p.type);
-  const space = prev ? prev.space : "perso", cat = prev ? prev.cat : (p.type === "in" ? "autres_in" : "autres");
+  const space = prev ? prev.space : state.space, cat = prev ? prev.cat : (p.type === "in" ? "autres_in" : "autres");
   const who = (c && c.name) || p.name || (p.phone ? p.phone.replace(/(\d{2})(?=\d)/g, "$1 ") : "");
   const note = {recu:`Reçu de ${who}`, envoi:`Envoi à ${who}`, paiement:`Paiement ${who}`, retrait:"Retrait d'argent", depot:"Dépôt d'argent", autre:`${p.op}`}[p.nature].replace(/\s+$/, "").replace(/ (de|à)$/, "");
   return {contactId: c ? c.id : "", space, cat, note};
@@ -1316,7 +1432,7 @@ function txForm(preset={}, existing){
   const space = e.space || preset.space || state.space;
   const fields = [
     {id:"type", type:"seg", options:[["out","Dépense"],["in","Revenu"]], value:e.type||preset.type||"out"},
-    {id:"space", type:"seg", label:"Espace", options:SPACES.map(k=>[k,SPACE_SHORT[k]]), value:space},
+    {id:"space", type:"seg", label:"Compte", options:SPACES.map(k=>[k,SPACE_SHORT[k]]), value:space, show:()=>!!preset.pendingId || (existing && existing.space!==state.space)},
     {id:"amount", type:"amount", label:"Montant (F CFA)", value:e.amount ?? preset.amount ?? "", required:true, msg:"Saisis un montant supérieur à 0."},
     {id:"cat", type:"select", label:"Catégorie", options:v => catList(v.space, v.type), value:e.cat||preset.cat||""},
     {id:"date", type:"date", label:"Date", value:e.date||preset.date||(state.month===ymOf(NOW)?TODAY:state.month+"-01"), required:true, half:true},
@@ -1545,8 +1661,9 @@ function changePwForm(){
 
 function addMenu(){
   const it = (act,icon,t,sub,v="") => `<button data-m="${act}" data-v="${v}"><span class="ico">${ic(icon)}</span><span><b>${t}</b><span>${sub}</span></span></button>`;
-  openSheet(`<h3>Ajouter</h3><div class="menu">${it("tx","up","Dépense","Une sortie d'argent","out")}${it("tx","down","Revenu","Une entrée d'argent","in")}${it("debt","book","Dette ou créance","Au registre, avec rappel")}
-    ${it("contract","contract","Contrat client","Suivi paiement, charges, bénéfice")}${it("bank","bank","Mouvement bancaire","Dépôt, retrait, ajustement")}${it("contact","user","Contact","Une personne à régler ou encaisser")}${it("saving","piggy","Épargne","Mettre de côté ou retirer")}${it("mm","scan","Capture Mobile Money","T-Money ou Flooz, à valider ensuite")}</div>`, sh => {
+  const sp = state.space;
+  openSheet(`<h3>Ajouter · ${esc(SPACE_NAME[sp])}</h3><div class="menu">${it("tx","up",sp==="lambano"?"Sortie":"Dépense","Une sortie d'argent","out")}${it("tx","down",sp==="lambano"?"Entrée":"Revenu",sp==="lambano"?"Cotisation, don, offrande":"Une entrée d'argent","in")}${it("mm","scan","Capture Mobile Money","T-Money ou Flooz, à valider ensuite")}
+    ${sp==="perso"?it("debt","book","Dette ou créance","Au registre, avec rappel"):""}${sp==="pro"?it("contract","contract","Contrat client","Suivi paiement, charges, bénéfice"):""}${sp!=="lambano"?it("bank","bank","Mouvement bancaire","Dépôt, retrait, ajustement"):""}${it("contact","user","Contact","Une personne à régler ou encaisser")}${sp==="perso"?it("saving","piggy","Épargne","Mettre de côté ou retirer"):""}</div>`, sh => {
     sh.querySelector(".menu").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (!b) return; closeSheet();
       ({tx:()=>txForm({type:b.dataset.v}), debt:()=>debtForm(), contract:()=>contractForm(), bank:()=>{ if (list("account").length) { state.stack=[{s:"plus"},{s:"banque"}]; render(); bankmvForm("dep"); } else accountForm(); }, contact:()=>contactForm(), saving:()=>savingForm(), mm:()=>mmImportSheet()})[b.dataset.m](); });
   });
@@ -1722,9 +1839,9 @@ async function testPush(){
 }
 let pendingGo = (location.hash.match(/^#(prets|depense|valider)$/) || [])[1] || "";
 function openTarget(g){
-  if (g === "depense") { state.stack = [{s:"home"}]; render(); addMenu(); }
+  if (g === "depense") { state.space = "perso"; state.stack = [{s:"home"}]; render(); addMenu(); }
   else if (g === "valider") { state.stack = [{s:"home"},{s:"valider"}]; render(); }
-  else { state.stack = [{s:"plus"},{s:"prets"}]; render(); }
+  else { state.space = "perso"; state.stack = [{s:"plus"},{s:"prets"}]; render(); }
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.go && state.unlocked && me) openTarget(e.data.go); });
 
@@ -1743,7 +1860,7 @@ const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 function unlock(){ state.unlocked = true; $("#lockRoot").innerHTML = ""; $("#lockRoot").onclick = null;
   const g = pendingGo; pendingGo = "";
   if (g && me) { try { history.replaceState(null, "", APP_URL); } catch(e){} openTarget(g); return; }
-  render(); }
+  state.stack = [{s:"comptes"}]; render(); }
 async function logout(){
   if (pushOn()) await disablePush(true);
   if (SB) { try { await SB.auth.signOut({scope:"local"}); } catch(e){} }
@@ -1848,7 +1965,8 @@ document.addEventListener("click", e => {
   const A = {
     tab: () => tab(v), back, addMenu,
     go: () => { if (v==="banque" && id) state.acc = id; go({s:v, id}); },
-    goto: () => go(JSON.parse(v)),
+    goto: () => { const g = JSON.parse(v); if (g.sp) { state.space = g.sp; saveUI(); delete g.sp; if (outside()) state.stack = [{s:"home"}]; } go(g); },
+    chooser, enter: () => enterAcct(v),
     space: () => { state.space = v; saveUI(); render(); },
     month: () => { const n = shiftYM(state.month, +v); if (n <= ymOf(NOW)) { state.month = n; render(); } },
     filter: () => { state.filter = v; render(); },
