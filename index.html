@@ -195,6 +195,8 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 .cards{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px;margin:0 -2px}
 .bcard{flex:0 0 min(82%,320px);scroll-snap-align:start;border:0;text-align:left;color:#fff;border-radius:20px;padding:18px;min-height:176px;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(120% 120% at 100% 0%,#3C66CF 0%,#1B347F 55%,#13275E 100%);box-shadow:0 12px 24px rgb(20 40 110 / .28);position:relative;overflow:hidden}
 .bcard[aria-pressed="false"]{opacity:.6}
+.bcard.mm-tmoney{background:radial-gradient(120% 120% at 100% 0%,#F2C230 0%,#B8860B 55%,#7A5A06 100%)}
+.bcard.mm-flooz{background:radial-gradient(120% 120% at 100% 0%,#3BB273 0%,#1F7A4D 55%,#145437 100%)}
 .bcard .bk{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:15px}
 .bcard .no{font-size:17px;letter-spacing:.14em;font-weight:700}
 .bcard .ft{display:flex;justify-content:space-between;gap:10px;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;opacity:.75}
@@ -653,10 +655,26 @@ function debtInfo(d){ const paid = (d.payments||[]).reduce((s,p)=>s+p.amount,0);
 }
 function contractInfo(c){ const t = txs(x => x.contractId===c.id); const cashed = t.filter(x=>x.type==="in").reduce((s,x)=>s+x.amount,0); const costs = t.filter(x=>x.type==="out").reduce((s,x)=>s+x.amount,0);
   return {t, cashed, costs, rest: Math.max(0,c.amount-cashed), profit: cashed-costs, margin: cashed ? (cashed-costs)/cashed : 0, pct: c.amount ? Math.min(1,cashed/c.amount) : 0}; }
-function accBalance(a){ let b = Number(a.openingBalance)||0;
-  list("bankmv", m => m.accountId===a.id).forEach(m => b += m.type==="ret" ? -m.amount : m.amount);
-  txs(t => t.accountId===a.id && t.date>=a.openingDate).forEach(t => b += t.type==="in" ? t.amount : -t.amount);
+function accBalance(a, upto){ let b = Number(a.openingBalance)||0;
+  list("bankmv", m => m.accountId===a.id && (!upto || m.date<=upto)).forEach(m => b += m.type==="ret" ? -m.amount : m.amount);
+  txs(t => t.accountId===a.id && t.date>=a.openingDate && (!upto || t.date<=upto)).forEach(t => b += t.type==="in" ? t.amount : -t.amount);
   return b; }
+const isMM = a => !!a && a.type === "mm";
+const accIcon = a => isMM(a) ? "phone" : "bank";
+const accName = a => a ? `${a.bank}${a.last4 ? " ••" + a.last4 : ""}` : "";
+const mmWallet = op => list("account", a => a.type === "mm" && a.bank === op, state.docs)[0] || null;
+/** Mémorise le dernier solde lu sur un SMS pour comparer avec le solde calculé. */
+async function noteSmsBalance(accountId, balance, date){
+  const a = get(accountId); if (!a || !balance) return;
+  if (a.smsBal && a.smsBal.date > date) return;
+  const {id:_, ...body} = a; await store.save(accountId, {...body, smsBal: {v: balance, date}});
+}
+/** Écart entre le dernier solde lu sur SMS et le solde calculé à cette date (null si non comparable). */
+function smsGap(a){
+  if (!a.smsBal || !a.smsBal.v) return null;
+  const waiting = list("pending", p => p.accountId === a.id).length;
+  return {sms: a.smsBal.v, date: a.smsBal.date, calc: accBalance(a, a.smsBal.date), gap: a.smsBal.v - accBalance(a, a.smsBal.date), waiting};
+}
 function loanInfo(l){
   const monthly = Number(l.monthly) || pmt(l.principal, l.rate, l.months);
   const paid = txs(t => t.loanId===l.id).reduce((s,t)=>s+t.amount,0);
@@ -882,7 +900,7 @@ SCREENS.home = () => {
       ${tc.rest>0?`<button class="btn soft" data-act="payTithe" data-v="${pm}">${ic("church")}Donner la dîme de ${esc(monthName(pm,{month:"long"}))}</button>`:""}</section>`;
   }
   const accs = list("account");
-  if (accs.length && sp!=="lambano") h += `<section class="card"><div class="ch"><h2>Banque</h2><button class="link" data-act="go" data-v="banque">Détails</button></div><div class="list">${accs.map(a=>`<button class="row" data-act="go" data-v="banque" data-id="${esc(a.id)}"><span class="ico" style="color:var(--brand)">${ic("bank")}</span><span class="t"><b>${esc(a.bank)}</b><span>${esc(a.name||"")} ${a.last4?"•••• "+esc(a.last4):""}</span></span><span class="a num">${money(accBalance(a))}</span></button>`).join("")}</div></section>`;
+  if (accs.length && sp!=="lambano") h += `<section class="card"><div class="ch"><h2>Banque & Mobile Money</h2><button class="link" data-act="go" data-v="banque">Détails</button></div><div class="list">${accs.map(a=>`<button class="row" data-act="go" data-v="banque" data-id="${esc(a.id)}"><span class="ico" style="color:var(--brand)">${ic(accIcon(a))}</span><span class="t"><b>${esc(a.bank)}</b><span>${esc(a.name||"")} ${isMM(a) ? esc(a.phone||"") : a.last4?"•••• "+esc(a.last4):""}</span></span><span class="a num">${money(accBalance(a))}</span></button>`).join("")}</div></section>`;
   return h + `</div>`;
 };
 const titheBaseL = b => b==="global" ? "perso + Berekia" : b==="pro" ? "Berekia" : "perso";
@@ -1036,7 +1054,7 @@ SCREENS.plus = () => {
   return rootHero("Plus", "", {right:""}) + `<div class="panel">
     <button class="card" style="border:0;flex-direction:row;align-items:center;text-align:left" data-act="go" data-v="profil">${avatar(s.name||state.email||"Moi", state.photo, 56)}<div style="min-width:0;flex:1"><b style="font-size:16px;display:block">${esc(s.name||"Mon profil")}</b><span class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">${esc(state.email || "Photo, nom, mot de passe")}</span></div>${ic("chev")}</button>
     <div class="tiles"><button class="tile" data-act="chooser"><span class="ico">${ic("swap")}</span><b>Changer de compte</b><span>${esc(SPACE_NAME[state.space])}</span></button><button class="tile" data-act="enter" data-v="dashboard"><span class="ico">${ic("chart")}</span><b>Tableau de bord</b><span>Les 3 comptes</span></button>
-    ${state.space!=="lambano" ? tile("banque","bank","Compte bancaire",accs.length?money(totBank):"Ajouter un compte") : ""}${state.space==="perso" ? tile("prets","loan","Prêt bancaire",loans.length?money(rest)+" restants":"Suivre un prêt") : ""}
+    ${state.space!=="lambano" ? tile("banque","bank","Banque & Mobile Money",accs.length?money(totBank):"Ajouter un compte") : ""}${state.space==="perso" ? tile("prets","loan","Prêt bancaire",loans.length?money(rest)+" restants":"Suivre un prêt") : ""}
     ${state.space==="perso" ? tile("dime","church","Dîme",s.tithePct+" % du bénéfice") : ""}${tile("contacts","users","Contacts",cs.length+" contact"+(cs.length>1?"s":""))}
     ${state.space==="perso" ? tile("epargne","piggy","Épargne",money(savingTotal())) + tile("registre","book","Registre","Dettes et créances") : ""}${state.space==="pro" ? tile("impots","receipt","Impôts Berekia",taxOpen().length?money(taxOpen().reduce((x,i)=>x+i.rest,0))+" à payer":list("tax").length?"À jour":"À configurer") + tile("contrats","contract","Contrats","Clients et bénéfices") : ""}${tile("ops","swap","Opérations","Tout le mois")}
     ${tile("valider","inbox","À valider",(me&&!state.demo?pendingList().length:0)+" opération"+((me&&!state.demo?pendingList().length:0)>1?"s":"")+" de SMS")}${tile("budgets","target","Budgets","Plafonds du mois")}
@@ -1112,16 +1130,20 @@ SCREENS.banque = (scr) => {
   if (scr.id) { state.acc = scr.id; delete scr.id; }
   const a = accs.find(x=>x.id===state.acc) || accs[0];
   const s = settings();
-  let h = subHero("Compte bancaire", accs.length ? `Solde total <b class="num">${money(accs.reduce((x,y)=>x+accBalance(y),0))}</b>` : "Suis le solde et les mouvements de ton compte") + `<div class="panel">${sampleBanner()}
-    <div class="cards">${accs.map(x=>`<button class="bcard" data-act="selAcc" data-id="${esc(x.id)}" aria-pressed="${a && x.id===a.id}"><div class="bk"><span>${esc(x.bank)}</span>${ic("bank")}</div>
+  let h = subHero("Banque & Mobile Money", accs.length ? `Solde total <b class="num">${money(accs.reduce((x,y)=>x+accBalance(y),0))}</b>` : "Suis le solde et les mouvements de ton compte") + `<div class="panel">${sampleBanner()}
+    <div class="cards">${accs.map(x=>`<button class="bcard ${isMM(x) ? (x.bank === "Flooz" ? "mm-flooz" : "mm-tmoney") : ""}" data-act="selAcc" data-id="${esc(x.id)}" aria-pressed="${a && x.id===a.id}"><div class="bk"><span>${esc(x.bank)}</span>${ic(accIcon(x))}</div>
       <div><div style="font-size:11px;opacity:.75;letter-spacing:.08em;text-transform:uppercase">Solde</div><div class="num" style="font-size:24px;font-weight:800">${money(accBalance(x))}</div></div>
-      <div class="no num">•••• •••• ${esc(x.last4||"····")}</div>
-      <div class="ft"><span>Titulaire<b>${esc(s.name||"Moi")}</b></span><span>Compte<b>${esc(x.name||"Courant")}</b></span></div></button>`).join("")}
+      <div class="no num">${isMM(x) ? esc(x.phone || "Mobile Money") : `•••• •••• ${esc(x.last4||"····")}`}</div>
+      <div class="ft"><span>Titulaire<b>${esc(s.name||"Moi")}</b></span><span>${isMM(x) ? "Type" : "Compte"}<b>${esc(x.name||"Courant")}</b></span></div></button>`).join("")}
       <button class="bcard add" data-act="account" data-id="new">${ic("plus")}Ajouter un compte</button></div>`;
   if (a) {
     const mv = [...list("bankmv", m=>m.accountId===a.id).map(m=>({...m, src:"mv"})), ...txs(t=>t.accountId===a.id && t.date>=a.openingDate).map(t=>({...t, src:"tx"}))].sort((x,y)=>y.date.localeCompare(x.date));
     const mIn = mv.filter(m=>m.date.startsWith(ymOf(NOW))).reduce((s,m)=> s + ((m.src==="tx"?m.type==="in":m.type!=="ret") ? Math.abs(m.amount):0),0);
     const mOut = mv.filter(m=>m.date.startsWith(ymOf(NOW))).reduce((s,m)=> s + ((m.src==="tx"?m.type==="out":m.type==="ret") ? Math.abs(m.amount):0),0);
+    const g = smsGap(a);
+    if (a.needsBalance) h += `<section class="card"><div class="alert"><span class="ico" style="background:var(--warn-soft);color:var(--warn)">${ic("bell")}</span><span><b>Indique le solde actuel de ton compte ${esc(a.bank)}</b><span>Le SMS lu ne donnait pas le solde. Touche « Ajuster au relevé » et saisis le solde de ton dernier SMS.</span></span></div></section>`;
+    else if (g && Math.abs(g.gap) >= 1) h += `<section class="card"><div class="alert"><span class="ico" style="background:var(--${g.waiting ? "brand" : "warn"}-soft);color:var(--${g.waiting ? "brand" : "warn"})">${ic("swap")}</span><span><b>Dernier SMS : ${money(g.sms)} · appli : ${money(g.calc)}</b><span>${g.waiting ? `${g.waiting} opération${g.waiting>1?"s":""} de ce compte attend${g.waiting>1?"ent":""} encore ta validation.` : `Écart de ${money(Math.abs(g.gap))} au ${esc(dateTxt(g.date,{day:"numeric",month:"short"}))} : une opération manque peut-être.`}</span></span>${g.waiting ? "" : `<button class="btn soft" data-act="accSync" data-id="${esc(a.id)}">Ajuster</button>`}</div></section>`;
+    else if (g) h += `<p class="small" style="margin:0 4px;color:var(--good)">${ic("check")} Le solde correspond au dernier SMS (${money(g.sms)} au ${esc(dateTxt(g.date,{day:"numeric",month:"short"}))}).</p>`;
     h += `<div class="btns"><button class="btn" data-act="bankmv" data-v="dep">${ic("down")}Dépôt</button><button class="btn soft" data-act="bankmv" data-v="ret">${ic("up")}Retrait</button><button class="btn ghost" data-act="bankmv" data-v="adj">${ic("swap")}Ajuster au relevé</button></div>
     <div class="kv num"><div><span>Entrées ce mois</span><b style="color:var(--good)">${money(mIn)}</b></div><div><span>Sorties ce mois</span><b>${money(mOut)}</b></div></div>
     <section class="card"><div class="ch"><h2>Mouvements</h2><button class="link" data-act="account" data-id="${esc(a.id)}">Modifier le compte</button></div>
@@ -1508,13 +1530,14 @@ function mmParse(msg, defaultOp){
   let op, method, accountId = "";
   if (isBank) {
     method = "Banque";
-    const acc = accs.find(a => a.last4 && new RegExp("(?:[*xX•.]{2,}\\s?|\\d)" + a.last4 + "\\b").test(msg)) || accs.find(a => bankName && a.bank && a.bank.toLowerCase() === bankName.toLowerCase()) || (accs.length === 1 ? accs[0] : null);
+    const banks = accs.filter(a => a.type !== "mm");
+    const acc = banks.find(a => a.last4 && new RegExp("(?:[*xX•.]{2,}\\s?|\\d)" + a.last4 + "\\b").test(msg)) || banks.find(a => bankName && a.bank && a.bank.toLowerCase() === bankName.toLowerCase()) || (banks.length === 1 ? banks[0] : null);
     if (acc) accountId = acc.id;
     op = (acc && acc.bank) || (bankName ? bankName.replace(/^\w/, c => c.toUpperCase()) : "Banque");
   } else {
     op = /t-?money|togocom|togocel|mixx|\byas\b/i.test(msg) ? "T-Money" : /flooz|moov/i.test(msg) ? "Flooz" : (defaultOp === "Banque" ? "T-Money" : defaultOp);
     method = op;
-    const acc = accs.find(a => (op === "T-Money" ? /mixx?|t-?money|yas|togocom/i : /flooz|moov/i).test((a.bank || "") + " " + (a.name || "")));
+    const acc = accs.find(a => a.type === "mm" && a.bank === op) || accs.find(a => (op === "T-Money" ? /mixx?|t-?money|yas|togocom/i : /flooz|moov/i).test((a.bank || "") + " " + (a.name || "")));
     if (acc) accountId = acc.id;
   }
   const date = mmDate(msg) || TODAY;
@@ -1560,8 +1583,23 @@ async function addPendingFromText(text, op){
   const found = mmSplit(text).map(x => mmParse(x, op)).filter(Boolean);
   const fresh = found.filter(x => !have.has(x.srcKey) && (have.add(x.srcKey), true));
   fresh.forEach(x => { const d = findDup(x); if (d) { x.dupOf = d.id; x.dupNote = `${d.note || catName(d.space, d.type, d.cat)} · ${dateTxt(d.date,{day:"numeric",month:"short"})}`; } });
+  const created = [];
+  for (const op of ["T-Money", "Flooz"]) {
+    const mine = fresh.filter(x => x.src === "mm" && x.op === op && !x.accountId); if (!mine.length) continue;
+    let w = mmWallet(op);
+    if (!w) {
+      const withBal = mine.filter(x => x.balance > 0).sort((a, b) => a.date.localeCompare(b.date));
+      const ref = withBal[withBal.length - 1];
+      const id = newId("acc"), doc = {kind:"account", type:"mm", bank:op, name:"Mobile Money", last4:"", phone:"", createdAt:Date.now()};
+      if (ref) Object.assign(doc, {openingDate: ref.date, openingBalance: ref.balance - (ref.type === "in" ? ref.amount : -(ref.amount + (ref.fee || 0))), smsBal: {v: ref.balance, date: ref.date}});
+      else Object.assign(doc, {openingDate: mine.map(x => x.date).sort()[0], openingBalance: 0, needsBalance: true});
+      if (!(await store.save(id, doc))) continue;
+      w = {id, ...doc}; created.push(op);
+    }
+    mine.forEach(x => { x.accountId = w.id; });
+  }
   if (fresh.length) await store.saveMany(fresh.map(x => [newId("pend"), {kind:"pending", ...x, createdAt:Date.now()}]));
-  return {found: found.length, added: fresh.length};
+  return {found: found.length, added: fresh.length, created};
 }
 function mmImportSheet(){
   if (demoBlock()) return;
@@ -1573,7 +1611,7 @@ function mmImportSheet(){
     <button class="btn soft wide" id="mmGo">Lire le texte collé</button>`, sh => {
     let op = "T-Money";
     sh.querySelector("#mmOp").addEventListener("click", e => { const b = e.target.closest("[data-seg]"); if (!b) return; op = b.dataset.seg; sh.querySelectorAll("#mmOp button").forEach(x => x.setAttribute("aria-pressed", x === b)); });
-    const finish = r => { closeSheet(); if (!r.found) toast("Aucune opération reconnue. Essaie une capture plus nette ou colle le texte du SMS."); else { toast(r.added ? `${r.added} opération${r.added>1?"s":""} à valider` : "Ces opérations sont déjà dans l'appli."); state.stack = [{s:"home"},{s:"valider"}]; render(); } };
+    const finish = r => { closeSheet(); if (!r.found) toast("Aucune opération reconnue. Essaie une capture plus nette ou colle le texte du SMS."); else { toast((r.added ? `${r.added} opération${r.added>1?"s":""} à valider` : "Ces opérations sont déjà dans l'appli.") + (r.created && r.created.length ? ` · compte ${r.created.join(" et ")} créé pour suivre ton solde` : "")); state.stack = [{s:"home"},{s:"valider"}]; render(); } };
     sh.querySelector("#mmGo").addEventListener("click", async () => { const t = sh.querySelector("#mmText").value; if (!t.trim()) return toast("Colle d'abord le texte d'un SMS."); finish(await addPendingFromText(t, op)); });
     sh.querySelector("#mmFiles").addEventListener("change", async e => {
       const files = [...e.target.files]; if (!files.length) return;
@@ -1601,7 +1639,7 @@ async function askPerson(p){
 }
 async function validatePending(p, quick){
   const sug = mmSuggest(p);
-  const base = {type:p.type, space:sug.space, amount:p.amount, cat:sug.cat, date:p.date, method:p.method || p.op, accountId:p.accountId || "", contactId:sug.contactId, note:sug.note, srcKey:p.srcKey, pendingId:p.id, fee:p.fee, contractId: sug.space === "pro" ? sug.contractId : ""};
+  const base = {type:p.type, space:sug.space, amount:p.amount, cat:sug.cat, date:p.date, method:p.method || p.op, accountId:p.accountId || "", smsBalance:p.balance || 0, contactId:sug.contactId, note:sug.note, srcKey:p.srcKey, pendingId:p.id, fee:p.fee, contractId: sug.space === "pro" ? sug.contractId : ""};
   const lu = [p.name, p.phone ? p.phone.replace(/(\d{2})(?=\d)/g, "$1 ") : ""].filter(Boolean).join(" · ");
   Object.assign(base, {personHint: lu ? `Lu sur le SMS : <b>${esc(lu)}</b>` : "", personQuery: p.name ? titleCase(p.name) : "", personPhone: p.phone || ""});
   if (!quick) return txForm({...base, title:"Valider l'opération", intro:`${esc(p.op)} · ${esc(NATURE_L[p.nature])}${p.fee ? ` · frais ${money(p.fee)}` : ""}${p.balance ? ` · solde ${money(p.balance)}` : ""}`});
@@ -1612,6 +1650,7 @@ async function validatePending(p, quick){
   const r = await saveTx(items[0][0], items[0][1], true);
   if (!r) return false;
   if (items[1]) await store.save(items[1][0], items[1][1]);
+  if (base.accountId && p.balance) await noteSmsBalance(base.accountId, p.balance, p.date);
   await store.remove(p.id);
   return base.contractId ? {contractId: base.contractId} : true;
 }
@@ -1652,7 +1691,9 @@ function txForm(preset={}, existing){
     {id:"cat", type:"select", label:"Catégorie", options:v => catList(v.space, v.type), value:e.cat||preset.cat||""},
     {id:"date", type:"date", label:"Date", value:e.date||preset.date||(state.month===ymOf(NOW)?TODAY:state.month+"-01"), required:true, half:true},
     {id:"method", type:"select", label:"Moyen", options:METHODS.map(m=>[m,m]), value:e.method||preset.method||"Espèces", half:true},
-    {id:"accountId", type:"select", label:"Compte concerné", options:[["","— Aucun —"],...accs.map(a=>[a.id,a.bank+(a.last4?" ••"+a.last4:"")])], value:e.accountId||preset.accountId||(["Banque","Carte"].includes(e.method||preset.method||"") && accs[0] ? accs[0].id : ""), show:v=>accs.length>0 && ["Banque","Carte","T-Money","Flooz"].includes(v.method)},
+    {id:"accountId", type:"select", label:"Compte concerné", options: v => { const m = accs.filter(a => ["T-Money","Flooz"].includes(v.method) ? a.type === "mm" && a.bank === v.method : a.type !== "mm");
+        return [...m.map(a => [a.id, accName(a) + (isMM(a) ? " · Mobile Money" : "")]), ["", "— Aucun —"]]; },
+      value: existing ? (e.accountId || "") : (preset.accountId || "__auto"), show:v=>accs.some(a => ["T-Money","Flooz"].includes(v.method) ? a.type === "mm" && a.bank === v.method : ["Banque","Carte"].includes(v.method) && a.type !== "mm")},
     {id:"contactId", type:"contact", label: preset.pendingId ? "Personne" : "Personne (facultatif)", optional:true, value:e.contactId||preset.contactId||"",
       pickTitle: v => v.type === "in" ? "Qui t'a envoyé cet argent ?" : "À qui as-tu envoyé cet argent ?", hint: preset.personHint || "", query: preset.personQuery || "", phone: preset.personPhone || ""},
     {id:"contractId", type:"select", label:"Contrat (facultatif)", value:e.contractId||preset.contractId||"",
@@ -1673,7 +1714,8 @@ function txForm(preset={}, existing){
     if (!existing && !v.date.startsWith(state.month) && top().s==="home") state.month = v.date.slice(0,7);
     const r = await saveTx(existing ? existing.id : newId("tx"), doc, !existing);
     if (r && preset.pendingId) {
-      if (preset.fee && v.type==="out" && v.fee==="yes") await store.save(newId("tx"), {kind:"tx", space:v.space, type:"out", amount:preset.fee, cat:"autres", date:v.date, method:v.method, note:`Frais ${v.method}`, srcKey:(preset.srcKey||"")+":frais", createdAt:Date.now(), ...(doc.contractId?{contractId:doc.contractId}:{})});
+      if (preset.fee && v.type==="out" && v.fee==="yes") await store.save(newId("tx"), {kind:"tx", space:v.space, type:"out", amount:preset.fee, cat:"autres", date:v.date, method:v.method, note:`Frais ${v.method}`, srcKey:(preset.srcKey||"")+":frais", createdAt:Date.now(), ...(doc.contractId?{contractId:doc.contractId}:{}), ...(doc.accountId?{accountId:doc.accountId}:{})});
+      if (doc.accountId && preset.smsBalance) await noteSmsBalance(doc.accountId, preset.smsBalance, v.date);
       await store.remove(preset.pendingId);
       if (top().s !== "valider") { state.stack = [{s:"home"},{s:"valider"}]; render(); }
     }
@@ -1744,17 +1786,26 @@ function contactForm(existing){
     if (await store.save(id, {...body, kind:"contact", name:v.name.trim(), phone:v.phone.trim(), email:v.email.trim()})) toast("Contact enregistré");
   }, danger: existing && realOnly(existing.id) ? {label:"Supprimer le contact", onClick: async()=>{ if (await store.remove(existing.id)) { toast("Contact supprimé"); back(); } }} : null});
 }
-function accountForm(existing){
+function accountForm(existing, opts = {}){
   const e = existing || {};
-  form({title: existing?"Modifier le compte":"Nouveau compte bancaire", intro:"Le solde de départ se trouve sur ton relevé ou ton application bancaire.", fields:[
-    {id:"bank", type:"text", label:"Banque", value:e.bank||"", required:true, placeholder:"Ex. : Orabank, Ecobank, BTCI…"},
-    {id:"name", type:"text", label:"Type de compte", value:e.name||"Compte courant", half:true},
-    {id:"last4", type:"text", label:"4 derniers chiffres", value:e.last4||"", half:true, placeholder:"1234"},
+  form({title: existing?"Modifier le compte":"Nouveau compte", intro:"Le solde de départ se trouve sur ton relevé bancaire, ou dans le dernier SMS de ton compte Mobile Money.", fields:[
+    {id:"type", type:"seg", options:[["bank","Banque"],["mm","Mobile Money"]], value:e.type||opts.type||"bank"},
+    {id:"op", type:"seg", label:"Opérateur", options:[["T-Money","T-Money (Mixx)"],["Flooz","Flooz (Moov)"]], value:isMM(e) ? e.bank : (opts.op||"T-Money"), show:v=>v.type==="mm"},
+    {id:"phone", type:"text", label:"Numéro (facultatif)", value:e.phone||"", placeholder:"90 12 34 56", show:v=>v.type==="mm"},
+    {id:"bank", type:"text", label:"Banque", value:isMM(e) ? "" : (e.bank||""), placeholder:"Ex. : Orabank, Ecobank, BTCI…", show:v=>v.type!=="mm"},
+    {id:"name", type:"text", label:"Type de compte", value:isMM(e) ? "Compte courant" : (e.name||"Compte courant"), half:true, show:v=>v.type!=="mm"},
+    {id:"last4", type:"text", label:"4 derniers chiffres", value:e.last4||"", half:true, placeholder:"1234", show:v=>v.type!=="mm"},
     {id:"openingBalance", type:"amount", label:"Solde de départ (F CFA)", value:e.openingBalance??"", required:true, msg:"Saisis le solde actuel du compte."},
     {id:"openingDate", type:"date", label:"À la date du", value:e.openingDate||TODAY, required:true}
   ], onSubmit: async v => {
+    if (v.type !== "mm" && !v.bank.trim()) { toast("Indique le nom de la banque."); return false; }
     const id = existing ? existing.id : newId("acc");
-    if (await store.save(id, {kind:"account", bank:v.bank.trim(), name:v.name.trim(), last4:String(v.last4).replace(/\D/g,"").slice(-4), openingBalance:v.openingBalance, openingDate:v.openingDate})) { state.acc = id; toast("Compte enregistré"); }
+    const keep = existing ? (({id:_, ...b}) => b)(existing) : {};
+    const doc = v.type === "mm"
+      ? {...keep, kind:"account", type:"mm", bank:v.op, name:"Mobile Money", phone:v.phone.trim(), last4:String(v.phone).replace(/\D/g,"").slice(-4), openingBalance:v.openingBalance, openingDate:v.openingDate}
+      : {...keep, kind:"account", type:"bank", bank:v.bank.trim(), name:v.name.trim(), last4:String(v.last4).replace(/\D/g,"").slice(-4), openingBalance:v.openingBalance, openingDate:v.openingDate};
+    delete doc.needsBalance;
+    if (await store.save(id, doc)) { state.acc = id; toast("Compte enregistré"); }
   }, danger: existing && realOnly(existing.id) ? {label:"Supprimer le compte", onClick: async()=>{ if (await store.remove(existing.id)) toast("Compte supprimé"); }} : null});
 }
 function bankmvForm(type){
@@ -2241,6 +2292,8 @@ document.addEventListener("click", e => {
     budget: () => budgetForm(v), goal: () => goalForm(id),
     goalAdd: () => savingForm("manual", id),
     selAcc: () => { state.acc = id; render(); },
+    accSync: async () => { const a = get(id); const g = a && smsGap(a); if (!g || !g.gap) return;
+      if (await store.save(newId("mv"), {kind:"bankmv", accountId:id, type:"adj", amount:g.gap, date:g.date, note:"Ajusté au solde du SMS"})) toast("Solde ajusté au dernier SMS"); },
     account: () => { if (id==="new") accountForm(); else if (realOnly(id)) accountForm(get(id)); else toast("C'est un exemple."); },
     bankmv: () => bankmvForm(v),
     delMv: async () => { if (!realOnly(id)) { toast("C'est un exemple."); return; } if (!el.dataset.armed) { el.dataset.armed = "1"; toast("Appuie encore sur ce mouvement pour le supprimer."); setTimeout(()=>{ delete el.dataset.armed; }, 3000); return; } if (await store.remove(id)) toast("Mouvement supprimé"); },
