@@ -281,7 +281,7 @@ const P = {
   phone:"M8 3h8v18H8zM11 18h2", chat:"M4 20l1.5-4A8 8 0 1 1 9 19z", trash:"M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   edit:"M4 20h4L19 9l-4-4L4 16zM13 7l4 4", check:"M5 12l5 5 9-10", lock:"M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3",
   swap:"M7 7h12l-3-3M17 17H5l3 3", google:"M20 12a8 8 0 1 1-2.4-5.7M20 5v5h-5", mail:"M3 6h18v12H3zM3 7l9 7 9-7",
-  sheet:"M5 3h14v18H5zM5 9h14M5 15h14M11 3v18", live:"M12 13a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8",
+  sheet:"M5 3h14v18H5zM5 9h14M5 15h14M11 3v18", scan:"M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10", inbox:"M4 13l2-8h12l2 8v6H4zM4 13h5l1 2h4l1-2h5", live:"M12 13a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8",
   receipt:"M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3", logout:"M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10", key:"M8 15a4 4 0 1 1 3.5-6H21v3h-2v3h-3v-3h-4.5A4 4 0 0 1 8 15z"
 };
 const ic = (n, cls="i") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]||P.wallet}"/></svg>`;
@@ -469,6 +469,7 @@ async function sync(){
     meta.cursor = maxTs || meta.cursor; meta.lastSync = Date.now(); syncErr = "";
     persistAll();
     if (changed) { refreshPhoto(); render(); }
+    setTimeout(autoLoanPayments, 0);
   } catch(e){
     const m = String(e && (e.message || e) || "");
     syncErr = /Failed to fetch|NetworkError|network/i.test(m) ? "Serveur injoignable pour l'instant." : (m || "Erreur");
@@ -528,7 +529,7 @@ async function boot(){
     if (ev === "PASSWORD_RECOVERY") { recovering = true; setTimeout(() => authView("newpw"), 0); return; }
     if (ev === "SIGNED_IN" && session && (!me || me.id !== session.user.id || needLogin)) setTimeout(() => onSignedIn(session.user), 0);
   });
-  if (me) { startApp(); sync().then(offerLegacy); return; }
+  if (me) { startApp(); autoLoanPayments(); sync().then(offerLegacy); return; }
   let session = null;
   try { session = (await SB.auth.getSession()).data.session; } catch(e){}
   if (session) onSignedIn(session.user); else if (!state.unlocked) authView("login");
@@ -602,6 +603,26 @@ function loanInfo(l){
   const next = k < l.months ? rows[k] : null;
   return {monthly, paid, k, rows, remaining, next, total: rows.reduce((s,x)=>s+x.pay,0)};
 }
+const isAutoDebit = l => l && l.autoDebit !== false;
+/* Prélèvement automatique : chaque échéance arrivée à sa date est enregistrée toute seule (identifiant fixe, sans doublon entre appareils). */
+async function autoLoanPayments(){
+  if (!me || state.demo || !meta.lastSync) return 0;
+  const items = [];
+  list("loan", null, state.docs).forEach(l => {
+    if (!isAutoDebit(l)) return;
+    const li = loanInfo(l), due = li.rows.filter(r => r.date <= TODAY).length;
+    for (let i = li.k + 1; i <= due; i++) {
+      const id = `tx_auto_${l.id}_${i}`; if (state.docs.has(id)) continue;
+      const r = li.rows[i-1];
+      items.push([id, {kind:"tx", space:"perso", type:"out", cat:"pret", amount:Math.round(li.monthly), date:r.date, method:"Banque", accountId:l.accountId||undefined, loanId:l.id, auto:true,
+        note:`Échéance ${i}/${l.months} · ${l.label} (prélèvement automatique)`, createdAt:Date.now()}]);
+    }
+  });
+  if (!items.length) return 0;
+  items.forEach(([, d]) => { if (!d.accountId) delete d.accountId; });
+  await store.saveMany(items);
+  return items.length;
+}
 /* Savings */
 const signedSaving = m => m.type==="withdraw" ? -m.amount : m.amount;
 function savingsMoves(){ return list("saving").sort((a,b)=> b.date.localeCompare(a.date) || (b._u||0)-(a._u||0)); }
@@ -667,10 +688,15 @@ const taxDesc = t => `${t.base==="fixe" ? money(t.fixed||0) : (t.rate||0) + " % 
 
 function reminders(){
   const out = [], s = settings(), lim = addDays(TODAY, Math.max(3, s.remindDays||3));
+  const pn = me && !state.demo ? pendingList().length : 0;
+  if (pn) out.push({icon:"inbox", tone:"info", title:`${pn} opération${pn>1?"s":""} Mobile Money à valider`, sub:"Lues sur tes captures, pas encore comptées", go:{s:"valider"}, date:"0000"});
   list("debt").forEach(d => { const di = debtInfo(d); if (di.rest>0 && d.dueDate && d.dueDate <= lim) out.push({icon: d.direction==="owe"?"up":"down", tone: d.dueDate<TODAY?"bad":"warn",
     title: d.direction==="owe" ? `Rembourser ${contactName(d.contactId)}` : `${contactName(d.contactId)} doit te rembourser`,
     sub: `${money(di.rest)} · ${d.dueDate<TODAY?"en retard depuis le":"échéance le"} ${dateTxt(d.dueDate,{day:"numeric",month:"short"})}`, go:{s:"debt",id:d.id}, date:d.dueDate}); });
   list("loan").forEach(l => { const li = loanInfo(l), cur = ymOf(NOW), due = li.rows.filter(r => r.date.slice(0,7) <= cur).length, late = due - li.k;
+    if (isAutoDebit(l)) { const r = li.rows.find(x => x.date <= TODAY && x.date >= addDays(TODAY,-2));
+      if (r && li.k >= r.i) out.push({icon:"check", tone:"ok", title:`Prêt · ${l.label}`, sub:`Échéance de ${monthName(r.date.slice(0,7),{month:"long"})} prélevée : ${money(li.monthly)}`, go:{s:"loan",id:l.id}, date:r.date});
+      return; }
     if (late <= 0 || (NOW.getDate() < 20 && late < 2)) return;
     out.push({icon:"bank", tone: late >= 2 ? "bad" : "warn", title:`Prêt · ${l.label}`,
       sub: late === 1 ? `Échéance de ${monthName(cur,{month:"long"})} : ${money(li.monthly)} à payer` : `${late} échéances à payer : ${money(li.monthly*late)}`,
@@ -739,7 +765,7 @@ SCREENS.home = () => {
   const shown = state.filter==="all" ? mtx : mtx.filter(x=>x.type===state.filter);
   const first = (s.name || "").trim().split(/\s+/)[0] || "";
   const q = (act, icon, label, v="", id="") => `<button data-act="${act}" data-v="${v}" ${id?`data-id="${id}"`:""}><span class="q">${ic(icon)}</span>${label}</button>`;
-  const quick = sp==="perso" ? q("newTx","up","Dépense","out")+q("newTx","down","Revenu","in")+q("saveNow","piggy","Épargner")+q("go","church","Dîme","dime")
+  const quick = sp==="perso" ? q("newTx","up","Dépense","out")+q("newTx","down","Revenu","in")+q("mmImport","scan","Capture")+q("saveNow","piggy","Épargner")
     : sp==="lambano" ? q("newTx","up","Dépense","out")+q("newTx","users","Cotisation","in","cotisations")+q("newTx","church","Offrande","in","offrandes")+q("newTx","heart","Don","in","dons")
     : q("newTx","up","Dépense","out")+q("newTx","down","Revenu","in")+q("tab","contract","Contrats","contrats")+q("go","receipt","Impôts","impots");
   let h = `<header class="hero">
@@ -781,7 +807,7 @@ SCREENS.home = () => {
 const titheBaseL = b => b==="global" ? "perso + Berekia" : b==="pro" ? "Berekia" : "perso";
 function remList(rem){
   if (!rem.length) return `<p class="empty">Aucun rappel pour le moment.</p>`;
-  const tone = {bad:["var(--bad-soft)","var(--bad)"],warn:["var(--warn-soft)","var(--warn)"],gold:["var(--gold-soft)","var(--gold)"]};
+  const tone = {bad:["var(--bad-soft)","var(--bad)"],warn:["var(--warn-soft)","var(--warn)"],gold:["var(--gold-soft)","var(--gold)"],ok:["var(--good-soft)","var(--good)"],info:["var(--brand-soft)","var(--brand)"]};
   return rem.map(r => `<button class="alert" data-act="goto" data-v='${esc(JSON.stringify(r.go))}'><span class="ico" style="background:${tone[r.tone][0]};color:${tone[r.tone][1]}">${ic(r.icon)}</span><span style="min-width:0"><b>${esc(r.title)}</b><span class="num">${esc(r.sub)}</span></span>${ic("chev")}</button>`).join("");
 }
 SCREENS.rappels = () => subHero("Rappels", "Remboursements, prêt, dîme, impôts et soldes clients") + `<div class="panel"><section class="card">${remList(reminders())}</section>
@@ -873,7 +899,7 @@ SCREENS.plus = () => {
     <div class="tiles">${tile("banque","bank","Compte bancaire",accs.length?money(totBank):"Ajouter un compte")}${tile("prets","loan","Prêt bancaire",loans.length?money(rest)+" restants":"Suivre un prêt")}
     ${tile("dime","church","Dîme",s.tithePct+" % du bénéfice")}${tile("contacts","users","Contacts",cs.length+" contact"+(cs.length>1?"s":""))}
     ${tile("epargne","piggy","Épargne",money(savingTotal()))}${tile("impots","receipt","Impôts Berekia",taxOpen().length?money(taxOpen().reduce((x,i)=>x+i.rest,0))+" à payer":list("tax").length?"À jour":"À configurer")}
-    ${tile("budgets","target","Budgets","Plafonds du mois")}
+    ${tile("valider","inbox","À valider",(me&&!state.demo?pendingList().length:0)+" capture"+((me&&!state.demo?pendingList().length:0)>1?"s":"")+" Mobile Money")}${tile("budgets","target","Budgets","Plafonds du mois")}
     ${tile("bilans","chart","Bilans","Graphiques du mois")}${tile("sync","swap","Synchronisation",me&&!state.demo?(pendingCount()?pendingCount()+" en attente":"À jour"):"Mode découverte")}</div></div>`;
 };
 
@@ -982,7 +1008,10 @@ SCREENS.loan = (scr) => {
     <div><span>Capital restant</span><b style="color:var(--brand)">${money(li.remaining)}</b></div><div><span>Déjà payé</span><b style="color:var(--good)">${money(li.paid)}</b></div></div>
     <div class="bar"><i style="width:${li.k/l.months*100}%"></i></div>
     <p class="small muted num" style="margin:0">${li.k} échéance${li.k>1?"s":""} payée${li.k>1?"s":""} sur ${l.months} · coût total du crédit ${money(li.total-l.principal)}</p>
-    ${li.next?`<button class="btn" data-act="loanPay" data-id="${esc(l.id)}">${ic("check")}Payer l'échéance ${li.next.i} · ${esc(dateTxt(li.next.date,{day:"numeric",month:"short"}))}</button>`:`<span class="pill ok">Prêt entièrement remboursé</span>`}</section>
+    ${!li.next ? `<span class="pill ok">Prêt entièrement remboursé</span>` : isAutoDebit(l)
+      ? `<div class="toggle"><div><b>Prélèvement automatique</b><span>Prochaine échéance ${li.next.i} le ${esc(dateTxt(li.next.date,{day:"numeric",month:"long"}))} : enregistrée toute seule ce jour-là</span></div><span class="pill ok">Actif</span></div>
+         <button class="btn ghost" data-act="loanPay" data-id="${esc(l.id)}">${ic("check")}Enregistrer une échéance à la main</button>`
+      : `<button class="btn" data-act="loanPay" data-id="${esc(l.id)}">${ic("check")}Payer l'échéance ${li.next.i} · ${esc(dateTxt(li.next.date,{day:"numeric",month:"short"}))}</button>`}</section>
     <section class="card"><h2>Échéancier</h2><div class="tablewrap"><table class="num"><thead><tr><th>N°</th><th>Date</th><th>Mensualité</th><th>Intérêts</th><th>Capital</th><th>Restant</th></tr></thead><tbody>
     ${li.rows.map(r=>`<tr class="${r.i<=li.k?"paid":""}"><td>${r.i<=li.k?"✓ ":""}${r.i}</td><td>${esc(dateTxt(r.date,{day:"2-digit",month:"2-digit",year:"2-digit"}))}</td><td>${fmt(r.pay)}</td><td>${fmt(r.int)}</td><td>${fmt(r.pr)}</td><td>${fmt(r.bal)}</td></tr>`).join("")}</tbody></table></div>
     <p class="small muted" style="margin:0">Calcul à taux fixe. Si ta banque t'a donné une mensualité différente, saisis-la dans « Modifier ».</p></section></div>`;
@@ -1055,9 +1084,10 @@ SCREENS.profil = () => {
     <section class="card"><h2>Sécurité</h2>
       <div class="toggle"><div><b>Code rapide</b><span>${s.lockHash?"Activé : un code à 4 chiffres est demandé à chaque ouverture":"Demander un code à 4 chiffres à chaque ouverture"}</span></div><input type="checkbox" class="sw" id="swLock" ${s.lockHash?"checked":""} aria-label="Code rapide"></div></section>
     <section class="card"><h2>Rappels</h2>
-      ${me && !state.demo ? `<div class="toggle"><div><b>Notifications de prêt</b><span>Chaque matin à 8 h à partir du 20 du mois, tant que l'échéance n'est pas payée</span></div><input type="checkbox" class="sw" id="swPush" ${pushOn() ? "checked" : ""} aria-label="Notifications de prêt"></div>
-      ${pushOn() ? `<button class="btn ghost" data-act="testPush">${ic("bell")}Envoyer une notification d'essai</button>` : ""}
-      <p class="small muted" style="margin:0">Pour que la relance s'arrête, enregistre le paiement avec le bouton « Payer l'échéance » du prêt.${isIOS() ? " Sur iPhone, ouvre l'appli depuis son icône sur l'écran d'accueil pour activer les notifications." : ""}</p>` : ""}
+      ${me && !state.demo ? `<div class="toggle"><div><b>Notifications sur ce téléphone</b><span>Prêt : confirmation du prélèvement le jour de l'échéance (le 20)</span></div><input type="checkbox" class="sw" id="swPush" ${pushOn() ? "checked" : ""} aria-label="Notifications"></div>
+      ${pushOn() ? `<div class="toggle"><div><b>Rappel de mes dépenses</b><span>Toutes les 2 heures de 8 h à 20 h, sauf si tu viens d'enregistrer une opération</span></div><input type="checkbox" class="sw" id="swExp" ${s.expenseNotif !== false ? "checked" : ""} aria-label="Rappel des dépenses"></div>
+      <button class="btn ghost" data-act="testPush">${ic("bell")}Envoyer une notification d'essai</button>` : ""}
+      ${isIOS() ? `<p class="small muted" style="margin:0">Sur iPhone, ouvre l'appli depuis son icône sur l'écran d'accueil pour activer les notifications.</p>` : ""}` : ""}
       <div class="field"><label for="remDays">Prévenir combien de jours avant ?</label><select id="remDays">${[1,2,3,5,7].map(n=>`<option value="${n}" ${s.remindDays==n?"selected":""}>${n} jour${n>1?"s":""}</option>`).join("")}</select></div></section>
     <section class="card"><h2>Dîme</h2><button class="btn ghost" data-act="titheSettings">${ic("church")}${s.tithePct} % · base ${titheBaseL(s.titheBase)}</button></section>
     <section class="card"><h2>Mes données</h2>
@@ -1143,6 +1173,143 @@ async function resolveContact(vals, key){
 }
 
 /* --- Transaction form --- */
+/* ================= Captures Mobile Money (T-Money, Flooz) ================= */
+let ocrWorker = null;
+function loadScript(src){ return new Promise((res, rej) => { const el = document.createElement("script"); el.src = src; el.onload = res; el.onerror = () => rej(new Error("Module de lecture introuvable")); document.head.appendChild(el); }); }
+async function getOcr(progress){
+  if (ocrWorker) return ocrWorker;
+  if (!window.Tesseract) await loadScript("ocr/tesseract.min.js");
+  const base = new URL("ocr/", location.href).href;
+  ocrWorker = await Tesseract.createWorker("fra", 1, {workerPath: base + "worker.min.js", corePath: base, langPath: base, gzip: true,
+    logger: m => { if (progress && m.status === "recognizing text") progress(Math.round((m.progress||0)*100)); }});
+  return ocrWorker;
+}
+const MM_AMT = /(\d{1,3}(?:[ .\u00a0\u202f]\d{3})+|\d+)(?:,\d{1,2})?\s*(?:F\s?CFA|FCFA|XOF|CFA|F\b|FR\b)/gi;
+const mmNum = x => Number(String(x).replace(/[^\d]/g, "")) || 0;
+const MM_MOIS = {janv:1,jan:1,"févr":2,fevr:2,"fév":2,fev:2,mars:3,mar:3,avr:4,mai:5,juin:6,juil:7,"août":8,aout:8,sept:9,sep:9,oct:10,nov:11,"déc":12,dec:12};
+function mmDate(t){
+  const low = t.toLowerCase();
+  if (/aujourd'?hui/.test(low)) return TODAY;
+  if (/\bhier\b/.test(low)) return addDays(TODAY, -1);
+  const w = low.match(/\b(\d{1,2})\s+(janv|jan|févr|fevr|fév|fev|mars|mar|avr|mai|juin|juil|août|aout|sept|sep|oct|nov|déc|dec)[a-zéû]*\.?(?:\s+(\d{4}))?/);
+  if (w) { const y = w[3] || TODAY.slice(0,4); let iso = `${y}-${pad(MM_MOIS[w[2]])}-${pad(+w[1])}`; if (!w[3] && iso > TODAY) iso = `${+y-1}${iso.slice(4)}`; return iso; }
+  const m = t.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/); if (!m) return "";
+  let [, d, mo, y] = m; y = y.length === 2 ? "20" + y : y; d = +d; mo = +mo;
+  if (mo > 12 || d > 31 || mo < 1 || d < 1) return "";
+  const iso = `${y}-${pad(mo)}-${pad(d)}`; return iso <= addDays(TODAY, 1) ? iso : "";
+}
+function mmSplit(text){
+  // Une ligne qui ne contient qu'une date/heure (en-tête de bulle) commence un nouveau message.
+  const DT = /^\s*(?:(?:lun|mar|mer|jeu|ven|sam|dim)[a-z]*\.?\s+)?(?:aujourd'?hui|hier|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{1,2}\s+[a-zéû]{3,5}\.?(?:\s+\d{4})?)?(?:\s*(?:à|,)?\s*\d{1,2}[:h]\d{2})?\s*$/i;
+  const t = text.replace(/\r/g, "").replace(/[’`]/g, "'").replace(/[\u00a0\u202f]/g, " ")
+    .split("\n").map(l => (l.trim() && DT.test(l) && /\d/.test(l)) ? "\n" + l + "\n" : l).join("\n");
+  const blocks = t.split(/\n\s*\n/).map(b => b.replace(/\n/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
+  const out = []; let carry = "";
+  blocks.forEach(b => {
+    const parts = b.split(/(?=\b(?:Vous avez|Vous venez|Transfert|Retrait|D[ée]p[ôo]t|Paiement|Votre compte|Votre paiement|Achat|Reception|Réception)\b)/i).map(x => x.trim()).filter(Boolean);
+    parts.forEach(x => { MM_AMT.lastIndex = 0; if (MM_AMT.test(x)) { out.push((carry + " " + x).trim()); carry = ""; } else carry = (carry + " " + x).trim(); });
+  });
+  return out;
+}
+function mmParse(msg, defaultOp){
+  const low = msg.toLowerCase();
+  const amts = []; let m; MM_AMT.lastIndex = 0;
+  while ((m = MM_AMT.exec(msg))) { const before = low.slice(Math.max(0, m.index - 22), m.index); amts.push({v: mmNum(m[1]), before}); }
+  const main = amts.find(a => !/(frais|solde|commission|taxe|tva|disponible)/.test(a.before));
+  if (!main || !main.v) return null;
+  const fee = amts.filter(a => /(frais|commission)/.test(a.before)).reduce((x, a) => x + a.v, 0);
+  const bal = (amts.find(a => /solde|disponible/.test(a.before)) || {}).v || 0;
+  let nature = "autre";
+  if (/(vous avez re[çc]u|avez re[çc]u|re[çc]u de|recevez|a [ée]t[ée] cr[ée]dit|cr[ée]dit[ée] de|transfert re[çc]u|r[ée]ception)/.test(low)) nature = "recu";
+  else if (/retrait/.test(low)) nature = "retrait";
+  else if (/d[ée]p[ôo]t/.test(low)) nature = "depot";
+  else if (/(paiement|pay[ée]|achat|facture|recharge|forfait|marchand)/.test(low)) nature = "paiement";
+  else if (/(envoy|transf[ée]r|transfert|vers |d[ée]bit[ée])/.test(low)) nature = "envoi";
+  const ph = msg.match(/(?:\+?228[\s-]?)?\b([279]\d)[\s-]?(\d{2})[\s-]?(\d{2})[\s-]?(\d{2})\b/);
+  const phone = ph ? ph.slice(1, 5).join("") : "";
+  let name = "";
+  const n1 = msg.match(/\(\s*([A-ZÀ-Ý][A-ZÀ-Ý' .-]{2,40}?)\s*\)/);
+  const n2 = msg.match(/(?:\bde|\bà|\ba|\bvers|\bchez|\bpour|\bpar)\s+(?:\+?228[\s-]?)?(?:\d[\d\s-]{6,12}\d\s*)?((?:[A-ZÀ-Ý][A-Za-zÀ-ÿ'.-]+\s?){1,4})/);
+  if (n1) name = n1[1]; else if (n2) name = n2[1];
+  name = name.replace(/\b(FCFA|CFA|XOF|LE|DU|EN|REF|ID|NOUVEAU|SOLDE|FRAIS|T-?MONEY|FLOOZ|MOOV|TOGOCOM)\b.*$/i, "").trim();
+  if (name.length < 3) name = "";
+  const rf = msg.match(/(?:r[ée]f(?:[ée]rence)?|\bid|txn|trans(?:action)?\s*id|n°\s*transaction)\s*[:.]?\s*([A-Z0-9][A-Z0-9.\-]{4,})/i);
+  const op = /t-?money|togocom|togocel/i.test(msg) ? "T-Money" : /flooz|moov/i.test(msg) ? "Flooz" : defaultOp;
+  const date = mmDate(msg) || TODAY;
+  const ref = rf ? rf[1] : "";
+  const srcKey = ref ? op + ":" + ref : [op, nature, main.v, date, phone || name].join("|");
+  return {op, nature, type: nature === "recu" || nature === "depot" ? "in" : "out", amount: main.v, fee, balance: bal, date, phone, name, ref, srcKey, raw: msg.slice(0, 600)};
+}
+function mmSuggest(p){
+  const c = p.phone ? contactsReal().find(x => String(x.phone||"").replace(/\D/g, "").slice(-8) === p.phone) : null;
+  const prev = txs(t => (c && t.contactId === c.id) || (p.name && (t.note||"").toLowerCase().includes(p.name.toLowerCase()))).find(t => t.type === p.type);
+  const space = prev ? prev.space : "perso", cat = prev ? prev.cat : (p.type === "in" ? "autres_in" : "autres");
+  const who = (c && c.name) || p.name || (p.phone ? p.phone.replace(/(\d{2})(?=\d)/g, "$1 ") : "");
+  const note = {recu:`Reçu de ${who}`, envoi:`Envoi à ${who}`, paiement:`Paiement ${who}`, retrait:"Retrait d'argent", depot:"Dépôt d'argent", autre:`${p.op}`}[p.nature].replace(/\s+$/, "").replace(/ (de|à)$/, "");
+  return {contactId: c ? c.id : "", space, cat, note};
+}
+const NATURE_L = {recu:"Argent reçu", envoi:"Envoi", paiement:"Paiement", retrait:"Retrait", depot:"Dépôt", autre:"Opération"};
+function pendingList(){ return list("pending", null, state.docs).sort((a,b) => b.date.localeCompare(a.date) || (b.createdAt||0)-(a.createdAt||0)); }
+async function addPendingFromText(text, op){
+  const have = new Set([...list("pending", null, state.docs).map(x => x.srcKey), ...list("tx", t => t.srcKey, state.docs).map(t => t.srcKey)]);
+  const found = mmSplit(text).map(x => mmParse(x, op)).filter(Boolean);
+  const fresh = found.filter(x => !have.has(x.srcKey) && (have.add(x.srcKey), true));
+  if (fresh.length) await store.saveMany(fresh.map(x => [newId("pend"), {kind:"pending", ...x, createdAt:Date.now()}]));
+  return {found: found.length, added: fresh.length};
+}
+function mmImportSheet(){
+  if (demoBlock()) return;
+  openSheet(`<h3>Capture Mobile Money</h3><p class="small muted" style="margin:0">Envoie des captures d'écran de tes SMS T-Money ou Flooz. L'appli lit les montants et prépare les opérations : rien n'est compté avant ta validation.</p>
+    <div class="field"><label>Opérateur par défaut</label><div class="segf" id="mmOp"><button type="button" data-seg="T-Money" aria-pressed="true">T-Money</button><button type="button" data-seg="Flooz" aria-pressed="false">Flooz</button></div></div>
+    <label class="btn wide" style="cursor:pointer">${ic("scan")}Choisir des captures d'écran<input id="mmFiles" type="file" accept="image/*" multiple hidden></label>
+    <p class="small muted" id="mmProg" style="margin:0" hidden></p>
+    <div class="field"><label for="mmText">Ou colle le texte d'un ou plusieurs SMS</label><textarea id="mmText" rows="4" style="border:1px solid var(--line);background:var(--bg);border-radius:13px;padding:12px;font-size:15px;width:100%;resize:vertical" placeholder="Ex. : Vous avez reçu 15 000 FCFA de 90 12 34 56 KOSSI…"></textarea></div>
+    <button class="btn soft wide" id="mmGo">Lire le texte collé</button>`, sh => {
+    let op = "T-Money";
+    sh.querySelector("#mmOp").addEventListener("click", e => { const b = e.target.closest("[data-seg]"); if (!b) return; op = b.dataset.seg; sh.querySelectorAll("#mmOp button").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+    const finish = r => { closeSheet(); if (!r.found) toast("Aucune opération reconnue. Essaie une capture plus nette ou colle le texte du SMS."); else { toast(r.added ? `${r.added} opération${r.added>1?"s":""} à valider` : "Ces opérations sont déjà dans l'appli."); state.stack = [{s:"home"},{s:"valider"}]; render(); } };
+    sh.querySelector("#mmGo").addEventListener("click", async () => { const t = sh.querySelector("#mmText").value; if (!t.trim()) return toast("Colle d'abord le texte d'un SMS."); finish(await addPendingFromText(t, op)); });
+    sh.querySelector("#mmFiles").addEventListener("change", async e => {
+      const files = [...e.target.files]; if (!files.length) return;
+      const pr = sh.querySelector("#mmProg"); pr.hidden = false;
+      const say = t => { pr.textContent = t; };
+      try {
+        say(ocrWorker ? "Lecture…" : "Préparation du module de lecture (4 Mo la première fois, ensuite hors ligne)…");
+        let idx = 0; const w = await getOcr(pc => say(`Lecture de la capture ${idx}/${files.length}… ${pc} %`));
+        let text = "";
+        for (const f of files) { idx++; say(`Lecture de la capture ${idx}/${files.length}…`); const { data } = await w.recognize(f); text += "\n\n" + data.text; }
+        finish(await addPendingFromText(text, op));
+      } catch(err){ say(navigator.onLine ? "La lecture a échoué : " + (err && err.message || err) : "Il faut une connexion internet la première fois pour télécharger le module de lecture."); }
+    });
+  });
+}
+async function validatePending(p, quick){
+  const sug = mmSuggest(p);
+  const base = {type:p.type, space:sug.space, amount:p.amount, cat:sug.cat, date:p.date, method:p.op, contactId:sug.contactId, note:sug.note, srcKey:p.srcKey, pendingId:p.id, fee:p.fee};
+  if (!quick) return txForm({...base, title:"Valider l'opération", intro:`${esc(p.op)} · ${esc(NATURE_L[p.nature])}${p.fee ? ` · frais ${money(p.fee)}` : ""}${p.balance ? ` · solde ${money(p.balance)}` : ""}`});
+  const items = [[newId("tx"), {kind:"tx", space:base.space, type:base.type, amount:base.amount, cat:base.cat, date:base.date, method:base.method, note:base.note, srcKey:base.srcKey, createdAt:Date.now(), ...(base.contactId?{contactId:base.contactId}:{})}]];
+  if (p.fee && p.type === "out") items.push([newId("tx"), {kind:"tx", space:base.space, type:"out", amount:p.fee, cat:"autres", date:base.date, method:base.method, note:`Frais ${p.op}`, srcKey:base.srcKey + ":frais", createdAt:Date.now()}]);
+  const r = await saveTx(items[0][0], items[0][1], true);
+  if (!r) return false;
+  if (items[1]) await store.save(items[1][0], items[1][1]);
+  await store.remove(p.id);
+  return true;
+}
+SCREENS.valider = () => {
+  const ps = pendingList();
+  return subHero("À valider", "Opérations lues sur tes captures Mobile Money") + `<div class="panel">
+    <div class="btns"><button class="btn" data-act="mmImport">${ic("scan")}Nouvelle capture</button>${ps.filter(x => x.nature!=="retrait" && x.nature!=="depot").length > 1 ? `<button class="btn soft" data-act="validAll">${ic("check")}Tout valider (${ps.filter(x => x.nature!=="retrait" && x.nature!=="depot").length})</button>` : ""}</div>
+    ${ps.length ? ps.map(p => { const sg = mmSuggest(p); return `<section class="card">
+      <div class="ch"><div style="min-width:0"><b style="display:block;font-size:15px">${esc(sg.note || NATURE_L[p.nature])}</b><span class="small muted">${esc(p.op)} · ${esc(NATURE_L[p.nature])} · ${esc(dateTxt(p.date,{day:"numeric",month:"short"}))}</span></div>
+        <b class="num" style="font-size:17px;color:${p.type==="in"?"var(--good)":"var(--ink)"};white-space:nowrap">${p.type==="in"?"+":"−"} ${money(p.amount)}</b></div>
+      <p class="small muted num" style="margin:0">${esc(catName(sg.space, p.type, sg.cat))} · ${esc(SPACE_SHORT[sg.space])}${p.fee ? ` · frais ${money(p.fee)}` : ""}${p.balance ? ` · nouveau solde ${money(p.balance)}` : ""}</p>
+      ${p.nature==="retrait"||p.nature==="depot" ? `<p class="small" style="margin:0;color:var(--warn)">Un ${p.nature==="retrait"?"retrait":"dépôt"} déplace ton propre argent : ce n'est en général ni une dépense ni un revenu.</p>` : ""}
+      <details><summary class="small muted" style="cursor:pointer">Texte lu</summary><p class="small muted" style="margin:6px 0 0">${esc(p.raw)}</p></details>
+      <div class="btns"><button class="btn" data-act="validQuick" data-id="${esc(p.id)}">${ic("check")}Valider</button><button class="btn soft" data-act="validEdit" data-id="${esc(p.id)}">${ic("edit")}Corriger</button><button class="btn ghost" data-act="validDrop" data-id="${esc(p.id)}">Ignorer</button></div></section>`; }).join("")
+      : `<section class="card"><p class="empty">Rien à valider. Envoie une capture de tes SMS T-Money ou Flooz pour préparer tes opérations.</p></section>`}
+    <p class="small muted" style="margin:0 4px">Les opérations en attente ne comptent dans aucun total tant qu'elles ne sont pas validées.</p></div>`;
+};
+
 function txForm(preset={}, existing){
   const accs = list("account", null, state.docs);
   const e = existing || {};
@@ -1158,16 +1325,22 @@ function txForm(preset={}, existing){
     {id:"contactId", type:"contact", label:"Personne (facultatif)", optional:true, value:e.contactId||preset.contactId||""},
     {id:"note", type:"text", label:"Libellé (facultatif)", value:e.note||preset.note||"", placeholder:"Ex. : courses au marché"}
   ];
+  if (preset.fee) fields.push({id:"fee", type:"seg", label:`Frais de ${money(preset.fee)}`, options:[["yes","Ajouter comme dépense"],["no","Ne pas compter"]], value:"yes", show:v=>v.type==="out"});
   const title = existing ? "Modifier l'opération" : preset.title || "Nouvelle opération";
   form({title, intro: preset.intro, fields, submit: existing ? "Enregistrer" : "Ajouter", onSubmit: async v => {
     const contactId = await resolveContact(v,"contactId");
     const doc = {kind:"tx", space:v.space, type:v.type, amount:v.amount, cat:v.cat, date:v.date, method:v.method, note:v.note.trim(), createdAt:e.createdAt||Date.now()};
     if ((v.method==="Banque"||v.method==="Carte") && v.accountId) doc.accountId = v.accountId;
     if (contactId) doc.contactId = contactId;
-    ["contractId","loanId","titheMonth","debtId","taxId","taxPeriod"].forEach(k => { const x = e[k] ?? preset[k]; if (x) doc[k] = x; });
+    ["contractId","loanId","titheMonth","debtId","taxId","taxPeriod","srcKey","auto"].forEach(k => { const x = e[k] ?? preset[k]; if (x) doc[k] = x; });
     if (!existing && !v.date.startsWith(state.month) && top().s==="home") state.month = v.date.slice(0,7);
     const r = await saveTx(existing ? existing.id : newId("tx"), doc, !existing);
-    if (r) toast((existing ? "Opération modifiée" : "Opération ajoutée") + (r.saved ? ` · ${money(r.saved)} mis en épargne` : ""));
+    if (r && preset.pendingId) {
+      if (preset.fee && v.type==="out" && v.fee==="yes") await store.save(newId("tx"), {kind:"tx", space:v.space, type:"out", amount:preset.fee, cat:"autres", date:v.date, method:v.method, note:`Frais ${v.method}`, srcKey:(preset.srcKey||"")+":frais", createdAt:Date.now()});
+      await store.remove(preset.pendingId);
+      if (top().s !== "valider") { state.stack = [{s:"home"},{s:"valider"}]; render(); }
+    }
+    if (r) toast((existing ? "Opération modifiée" : preset.pendingId ? "Opération validée" : "Opération ajoutée") + (r.saved ? ` · ${money(r.saved)} mis en épargne` : ""));
   }, danger: existing && realOnly(existing.id) ? {label:"Supprimer l'opération", onClick: async()=>{ if (await removeTx(existing.id)) toast("Opération supprimée"); }} : null});
 }
 
@@ -1271,12 +1444,13 @@ function loanForm(existing){
     {id:"months", type:"number", label:"Durée (mois)", value:e.months??"", half:true, required:true, placeholder:"24"},
     {id:"startDate", type:"date", label:"1re échéance", value:e.startDate||addMonths(TODAY,1), required:true},
     {id:"monthly", type:"amount", label:"Mensualité de la banque (facultatif)", value:e.monthly??""},
-    {id:"accountId", type:"select", label:"Prélevé sur le compte", options:[["","— Aucun —"],...accs.map(a=>[a.id,a.bank])], value:e.accountId||"", show:()=>accs.length>0}
+    {id:"accountId", type:"select", label:"Prélevé sur le compte", options:[["","— Aucun —"],...accs.map(a=>[a.id,a.bank])], value:e.accountId||"", show:()=>accs.length>0},
+    {id:"autoDebit", type:"seg", label:"Prélèvement automatique à chaque échéance ?", options:[["yes","Oui"],["no","Non, je paie moi-même"]], value:e.autoDebit===false?"no":"yes"}
   ], onSubmit: async v => {
     const months = parseInt(v.months,10), rate = parseFloat(String(v.rate).replace(",","."))||0;
     if (!(months>0)) { toast("Saisis une durée en mois."); return false; }
     const id = existing ? existing.id : newId("loan");
-    const doc = {kind:"loan", label:v.label.trim(), bank:v.bank.trim(), principal:v.principal, rate, months, startDate:v.startDate}; if (v.monthly) doc.monthly = v.monthly; if (v.accountId) doc.accountId = v.accountId;
+    const doc = {kind:"loan", label:v.label.trim(), bank:v.bank.trim(), principal:v.principal, rate, months, startDate:v.startDate}; if (v.monthly) doc.monthly = v.monthly; if (v.accountId) doc.accountId = v.accountId; if (v.autoDebit==="no") doc.autoDebit = false;
     if (await store.save(id, doc)) { toast("Prêt enregistré · mensualité " + money(doc.monthly||pmt(doc.principal,rate,months))); if (!existing) go({s:"loan", id}); }
   }, danger: existing && realOnly(existing.id) ? {label:"Supprimer le prêt", onClick: async()=>{ if (await store.remove(existing.id)) { toast("Prêt supprimé"); back(); } }} : null});
 }
@@ -1372,9 +1546,9 @@ function changePwForm(){
 function addMenu(){
   const it = (act,icon,t,sub,v="") => `<button data-m="${act}" data-v="${v}"><span class="ico">${ic(icon)}</span><span><b>${t}</b><span>${sub}</span></span></button>`;
   openSheet(`<h3>Ajouter</h3><div class="menu">${it("tx","up","Dépense","Une sortie d'argent","out")}${it("tx","down","Revenu","Une entrée d'argent","in")}${it("debt","book","Dette ou créance","Au registre, avec rappel")}
-    ${it("contract","contract","Contrat client","Suivi paiement, charges, bénéfice")}${it("bank","bank","Mouvement bancaire","Dépôt, retrait, ajustement")}${it("contact","user","Contact","Une personne à régler ou encaisser")}${it("saving","piggy","Épargne","Mettre de côté ou retirer")}</div>`, sh => {
+    ${it("contract","contract","Contrat client","Suivi paiement, charges, bénéfice")}${it("bank","bank","Mouvement bancaire","Dépôt, retrait, ajustement")}${it("contact","user","Contact","Une personne à régler ou encaisser")}${it("saving","piggy","Épargne","Mettre de côté ou retirer")}${it("mm","scan","Capture Mobile Money","T-Money ou Flooz, à valider ensuite")}</div>`, sh => {
     sh.querySelector(".menu").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (!b) return; closeSheet();
-      ({tx:()=>txForm({type:b.dataset.v}), debt:()=>debtForm(), contract:()=>contractForm(), bank:()=>{ if (list("account").length) { state.stack=[{s:"plus"},{s:"banque"}]; render(); bankmvForm("dep"); } else accountForm(); }, contact:()=>contactForm(), saving:()=>savingForm()})[b.dataset.m](); });
+      ({tx:()=>txForm({type:b.dataset.v}), debt:()=>debtForm(), contract:()=>contractForm(), bank:()=>{ if (list("account").length) { state.stack=[{s:"plus"},{s:"banque"}]; render(); bankmvForm("dep"); } else accountForm(); }, contact:()=>contactForm(), saving:()=>savingForm(), mm:()=>mmImportSheet()})[b.dataset.m](); });
   });
 }
 
@@ -1546,8 +1720,13 @@ async function testPush(){
     toast(j.ok && j.devices ? (j.results.includes("ok") ? "Notification envoyée : elle arrive dans quelques secondes." : "L'envoi a échoué. Désactive puis réactive les notifications.") : "Aucun appareil abonné. Réactive les notifications.");
   } catch(e){ toast("Pas de connexion pour l'instant."); }
 }
-let pendingGo = /#prets$/.test(location.hash) ? "prets" : "";
-if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.go === "prets" && state.unlocked) { state.stack = [{s:"plus"},{s:"prets"}]; render(); } });
+let pendingGo = (location.hash.match(/^#(prets|depense|valider)$/) || [])[1] || "";
+function openTarget(g){
+  if (g === "depense") { state.stack = [{s:"home"}]; render(); addMenu(); }
+  else if (g === "valider") { state.stack = [{s:"home"},{s:"valider"}]; render(); }
+  else { state.stack = [{s:"plus"},{s:"prets"}]; render(); }
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.go && state.unlocked && me) openTarget(e.data.go); });
 
 /* ================= Connexion (Supabase : e-mail + mot de passe) ================= */
 const authErr = e => { const m = String(e && (e.message || e.error_description || e) || "");
@@ -1562,7 +1741,8 @@ const authErr = e => { const m = String(e && (e.message || e.error_description |
   return m || "Une erreur est survenue."; };
 const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 function unlock(){ state.unlocked = true; $("#lockRoot").innerHTML = ""; $("#lockRoot").onclick = null;
-  if (pendingGo && me) { state.stack = [{s:"plus"},{s:pendingGo}]; pendingGo = ""; try { history.replaceState(null, "", APP_URL); } catch(e){} }
+  const g = pendingGo; pendingGo = "";
+  if (g && me) { try { history.replaceState(null, "", APP_URL); } catch(e){} openTarget(g); return; }
   render(); }
 async function logout(){
   if (pushOn()) await disablePush(true);
@@ -1684,7 +1864,11 @@ document.addEventListener("click", e => {
     changePw: changePwForm,
     logout: () => { const n = pendingCount(); if (n && !el.dataset.armed) { el.dataset.armed = "1"; el.lastChild.textContent = `${n} modif. pas encore envoyée${n>1?"s":""} : appuie encore`; toast("Elles resteront sur ce téléphone et partiront à ta prochaine connexion."); return; } logout(); },
     relogin: () => authView("login", "Ta session a expiré : reconnecte-toi pour synchroniser."),
-    exportCsv, exportJson, testPush, legacy: () => { ls.del("mf5-legacy-done"); offerLegacy(); },
+    exportCsv, exportJson, testPush, mmImport: mmImportSheet,
+    validQuick: async () => { const p = get(id); if (p && await validatePending(p, true)) toast("Opération validée"); },
+    validEdit: () => { const p = get(id); if (p) validatePending(p, false); },
+    validDrop: async () => { if (!el.dataset.armed) { el.dataset.armed = "1"; el.textContent = "Confirmer"; return; } if (await store.remove(id)) toast("Opération ignorée"); },
+    validAll: async () => { if (!el.dataset.armed) { el.dataset.armed = "1"; el.lastChild.textContent = "Appuie encore pour valider"; return; } let n = 0; for (const p of pendingList().filter(x => x.nature!=="retrait" && x.nature!=="depot")) if (await validatePending(p, true)) n++; toast(`${n} opération${n>1?"s":""} validée${n>1?"s":""}` + (pendingList().length ? " · les retraits et dépôts restent à trier" : "")); }, legacy: () => { ls.del("mf5-legacy-done"); offerLegacy(); },
     editTx: () => { const t = get(id); if (t) txForm({}, t); },
     newDebt: () => debtForm(null, id),
     editDebt: () => { if (realOnly(id)) debtForm(get(id)); else toast("C'est un exemple."); },
@@ -1721,6 +1905,7 @@ document.addEventListener("change", async e => {
   if (t.id==="swLock") { if (t.checked) setupLock(); else if (await saveSettings({lockHash:""})) toast("Code désactivé"); }
   if (t.id==="swAuto") { if (await saveSettings({autoSave:t.checked})) toast(t.checked ? "Épargne automatique activée" : "Épargne automatique désactivée"); else t.checked = !t.checked; }
   if (t.id==="autoPct") { if (await saveSettings({autoSavePct:+t.value})) toast("Pourcentage enregistré"); }
+  if (t.id==="swExp") { if (await saveSettings({expenseNotif:t.checked})) toast(t.checked ? "Rappel des dépenses activé" : "Rappel des dépenses désactivé"); }
   if (t.id==="swPush") { const ok = t.checked ? await enablePush() : (await disablePush(), true); if (!ok) t.checked = false; render(); }
   if (t.id==="remDays") { if (await saveSettings({remindDays:+t.value})) toast("Réglage enregistré"); }
 });

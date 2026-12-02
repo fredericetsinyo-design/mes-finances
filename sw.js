@@ -1,5 +1,5 @@
 /* Mes Finances — service worker : l'appli s'ouvre même sans internet. */
-const CACHE = "mes-finances-v7";
+const CACHE = "mes-finances-v8";
 const SHELL = ["./", "./index.html", "./supabase.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
@@ -36,9 +36,11 @@ self.addEventListener("push", e => {
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
-  const target = new URL("./#prets", self.registration.scope).href;
+  const url = (e.notification.data && e.notification.data.url) || "./#prets";
+  const go = (url.match(/#(prets|depense|valider)$/) || [, "prets"])[1];
+  const target = new URL("./#" + go, self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({type: "window", includeUncontrolled: true}).then(list => {
-    for (const c of list) if (c.url.startsWith(self.registration.scope)) { c.postMessage({go: "prets"}); return c.focus(); }
+    for (const c of list) if (c.url.startsWith(self.registration.scope)) { c.postMessage({go}); return c.focus(); }
     return self.clients.openWindow(target);
   }));
 });
