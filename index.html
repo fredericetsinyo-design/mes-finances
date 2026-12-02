@@ -241,6 +241,22 @@ nav.tabs .plus span{width:52px;height:52px;border-radius:17px;background:var(--b
 .segf.dir button svg.i{width:16px;height:16px}
 .segf.dir button[data-v="in"][aria-pressed="true"]{background:var(--good-soft);color:var(--good);border-color:var(--good)}
 .segf.dir button[data-v="out"][aria-pressed="true"]{background:var(--bad-soft);color:var(--bad);border-color:var(--bad)}
+.pick-ov{position:fixed;inset:0;z-index:35;background:rgb(10 16 35 / .55);display:flex;align-items:flex-end;justify-content:center}
+.pick-sh{background:var(--surface);width:100%;max-width:560px;height:90vh;border-radius:24px 24px 0 0;padding:18px 16px calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
+.pick-sh h3{margin:0;font-size:18px;font-weight:800}
+.pklist{flex:1;overflow-y:auto;margin:0 -4px;padding:0 4px;-webkit-overflow-scrolling:touch}
+.pkrow{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;padding:9px 4px;border:0;border-top:1px solid var(--line);background:none;width:100%;text-align:left}
+.pkrow:first-child{border-top:0}
+.pkrow .avatar{width:40px;height:40px;border-radius:12px;font-size:14px}
+.pkrow b{display:block;font-size:15px;font-weight:700}.pkrow b mark{background:var(--brand-soft);color:var(--brand);border-radius:3px}
+.pkrow b + span{display:block;font-size:12.5px;color:var(--muted)}
+.pick-sh .ch{gap:10px}.pick-sh .ch .link{white-space:nowrap}
+.pkrow.sug{background:var(--brand-soft);border-radius:12px;border-top:0;padding:9px 10px;margin-bottom:6px}
+.pkrow.new{color:var(--brand)}
+.pkbtn{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);background:var(--bg);border-radius:13px;padding:8px 12px;text-align:left;font-size:15px;min-height:48px;color:var(--ink)}
+.pkbtn .avatar{width:32px;height:32px;border-radius:10px;font-size:12px}
+.pkbtn .ph{color:var(--muted)}
+.pkbtn svg.i:last-child{margin-left:auto;color:var(--muted);width:18px;height:18px}
 .segf.acct button{padding:8px 6px;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--muted)}
 .segf.acct button svg.i{width:16px;height:16px}
 .segf.acct button[aria-pressed="true"]{background:var(--a);border-color:var(--a);color:#fff}
@@ -274,6 +290,7 @@ nav.tabs .plus span{width:52px;height:52px;border-radius:17px;background:var(--b
 <body>
 <div class="shell" id="app"></div>
 <div id="sheetRoot"></div>
+<div id="pickRoot"></div>
 <div id="lockRoot"></div>
 
 <script src="supabase.js"></script>
@@ -1233,6 +1250,77 @@ SCREENS.sync = () => {
 };
 
 /* ================= Forms ================= */
+/* ================= Choisir une personne (recherche instantanée) ================= */
+const normTxt = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const titleCase = x => String(x || "").toLowerCase().replace(/(^|[\s'-])\S/g, m => m.toUpperCase()).trim();
+let pickResolve = null;
+function closePick(v){ $("#pickRoot").innerHTML = ""; const r = pickResolve; pickResolve = null; if (r) r(v); }
+/** Résout l'id du contact choisi, null pour « sans personne », undefined si annulé. */
+function pickPerson({title = "Choisir une personne", hint = "", suggested = "", query = "", phone = "", newName = ""} = {}){
+  if (pickResolve) closePick(undefined);
+  return new Promise(resolve => {
+    pickResolve = resolve;
+    const people = contactsReal().map(c => { const n = normTxt(c.name); return {c, n, w: n.split(/[\s\-'.,()]+/).filter(Boolean), d: String(c.phone || "").replace(/\D/g, "")}; });
+    const canPhone = !!(navigator.contacts && navigator.contacts.select);
+    $("#pickRoot").innerHTML = `<div class="pick-ov" id="pkOv"><div class="pick-sh" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div>
+      <div class="ch"><h3>${esc(title)}</h3><button class="link" data-pk="none">Sans personne</button></div>
+      ${hint ? `<p class="small muted" style="margin:0">${hint}</p>` : ""}
+      <div class="field"><input id="pkQ" type="search" placeholder="Prénom, nom ou numéro…" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Rechercher une personne"></div>
+      ${canPhone ? `<button class="btn soft" data-pk="phone">${ic("phone")}Ouvrir le répertoire du téléphone</button>` : ""}
+      <p class="small muted" id="pkCount" style="margin:0"></p><div class="pklist" id="pkList"></div></div></div>`;
+    const q = $("#pkQ"), listEl = $("#pkList");
+    q.value = query;
+    const mark = (name, toks) => { let h = esc(name); if (!toks.length) return h;
+      const nn = normTxt(name); const ranges = [];
+      toks.forEach(t => { let i = nn.indexOf(t); while (i >= 0) { ranges.push([i, i + t.length]); i = nn.indexOf(t, i + 1); } });
+      if (!ranges.length) return h; ranges.sort((a,b) => a[0]-b[0]); let out = "", pos = 0;
+      ranges.forEach(([a,b]) => { if (a < pos) return; out += esc(name.slice(pos, a)) + "<mark>" + esc(name.slice(a, b)) + "</mark>"; pos = b; });
+      return out + esc(name.slice(pos)); };
+    const row = (c, toks, cls = "") => `<button class="pkrow ${cls}" data-pk-id="${esc(c.id)}">${avatar(c.name, c.photo, 40)}<span style="min-width:0"><b>${mark(c.name, toks)}</b><span class="num">${esc(c.phone || c.email || "")}</span></span>${cls === "sug" ? `<span class="pill info">Proposé</span>` : ""}</button>`;
+    const draw = () => {
+      const raw = q.value.trim(), qq = normTxt(raw), toks = qq.split(/\s+/).filter(Boolean), digits = raw.replace(/\D/g, "");
+      let res;
+      if (!toks.length) res = people.slice().sort((a,b) => a.n.localeCompare(b.n));
+      else res = people.map(p => { let score = 0;
+          for (const t of toks) { let x = 0;
+            if (p.w.includes(t)) x = 4; else if (p.w.some(w => w.startsWith(t))) x = 3; else if (p.n.includes(t)) x = 1;
+            else if (/^\d{3,}$/.test(t) && p.d.includes(t)) x = 3;
+            if (!x) return null; score += x; }
+          if (p.n.startsWith(qq)) score += 3; if (digits.length >= 6 && p.d.endsWith(digits.slice(-8))) score += 5;
+          return {p, score}; }).filter(Boolean).sort((a,b) => b.score - a.score || a.p.n.localeCompare(b.p.n)).map(x => x.p);
+      const sug = suggested && !toks.length ? people.find(p => p.c.id === suggested) : null;
+      const shown = res.filter(p => !sug || p !== sug).slice(0, 80);
+      const exact = toks.length && people.some(p => p.n === qq);
+      $("#pkCount").textContent = !toks.length ? `${people.length} personne${people.length>1?"s":""} dans tes contacts` : res.length ? `${res.length} personne${res.length>1?"s":""} trouvée${res.length>1?"s":""}${res.length > 80 ? " · affine ta recherche" : ""}` : "Personne ne correspond.";
+      listEl.innerHTML = (sug ? row(sug.c, [], "sug") : "") + shown.map(p => row(p.c, toks)).join("") +
+        (raw && !exact ? `<button class="pkrow new" data-pk="new"><span class="avatar" style="width:40px;height:40px;background:var(--brand-soft);color:var(--brand)">${ic("plus")}</span><span><b>Ajouter « ${esc(titleCase(raw))} »</b><span>Nouvelle personne${phone ? " · " + esc(phone) : ""}</span></span></button>` : "");
+      listEl.scrollTop = 0;
+    };
+    q.addEventListener("input", draw);
+    draw();
+    setTimeout(() => { try { q.focus({preventScroll:true}); q.select(); } catch(e){} }, 80);
+    $("#pkOv").addEventListener("click", async e => {
+      if (e.target.id === "pkOv") return closePick(undefined);
+      const r = e.target.closest("[data-pk-id]"); if (r) return closePick(r.dataset.pkId);
+      const b = e.target.closest("[data-pk]"); if (!b) return;
+      if (b.dataset.pk === "none") return closePick(null);
+      if (b.dataset.pk === "new") { const name = titleCase(q.value.trim()) || titleCase(newName); if (!name) return;
+        const id = newId("ct"); if (await store.save(id, {kind:"contact", name, phone: phone || ""})) closePick(id); return; }
+      if (b.dataset.pk === "phone") {
+        try { const [c] = await navigator.contacts.select(["name","tel"], {multiple:false}); if (!c) return;
+          const name = (c.name && c.name[0]) || "", tel = (c.tel && c.tel[0]) || "", d8 = tel.replace(/\D/g, "").slice(-8);
+          const found = d8.length === 8 ? contactsReal().find(x => String(x.phone || "").replace(/\D/g, "").slice(-8) === d8) : contactsReal().find(x => normTxt(x.name) === normTxt(name));
+          if (found) return closePick(found.id);
+          const id = newId("ct"); if (await store.save(id, {kind:"contact", name: name || tel, phone: tel})) closePick(id);
+        } catch(err){ toast("Accès au répertoire refusé ou annulé."); }
+      }
+    });
+  });
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape" && pickResolve) { e.stopImmediatePropagation(); closePick(undefined); } }, true);
+const personBtn = (id, empty) => { const c = id ? get(id) : null;
+  return c ? `${avatar(c.name, c.photo, 32)}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.name)}</span>${ic("chev")}` : `${ic("user")}<span class="ph">${esc(empty)}</span>${ic("chev")}`; };
+
 function openSheet(html, mount){
   $("#sheetRoot").innerHTML = `<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div></div>`;
   $("#scrim").addEventListener("click", e => { if (e.target.id==="scrim" || e.target.closest("[data-close]")) closeSheet(); });
@@ -1249,7 +1337,7 @@ function form({title, intro, fields, submit="Enregistrer", onSubmit, danger}){
     const lab = `<label for="ff-${f.id}">${esc(f.label)}</label>`;
     if (f.type==="seg") return `<div class="field" data-f="${f.id}">${f.label?`<label>${esc(f.label)}</label>`:""}<div class="segf" id="ff-${f.id}">${f.options.map(([v,l])=>`<button type="button" data-seg="${esc(v)}">${esc(l)}</button>`).join("")}</div></div>`;
     if (f.type==="select") return `<div class="field" data-f="${f.id}">${lab}<select id="ff-${f.id}"></select></div>`;
-    if (f.type==="contact") return `<div class="field" data-f="${f.id}">${lab}<select id="ff-${f.id}"><option value="">${f.optional?"— Aucun —":"Choisir…"}</option>${contactsReal().map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}<option value="__new">+ Nouveau contact…</option></select><input id="ff-${f.id}-new" placeholder="Nom du nouveau contact" hidden maxlength="60"></div>`;
+    if (f.type==="contact") return `<div class="field" data-f="${f.id}">${lab}<button type="button" class="pkbtn" id="ff-${f.id}"></button></div>`;
     const type = f.type==="amount"||f.type==="number" ? "text" : f.type;
     return `<div class="field" data-f="${f.id}">${lab}<input id="ff-${f.id}" type="${type}" ${f.type==="amount"?'class="amount num" inputmode="numeric" placeholder="0"':f.type==="number"?'inputmode="decimal" class="num"':""} ${f.placeholder?`placeholder="${esc(f.placeholder)}"`:""} ${f.max?`max="${f.max}"`:""} autocomplete="off"></div>`;
   };
@@ -1263,26 +1351,27 @@ function form({title, intro, fields, submit="Enregistrer", onSubmit, danger}){
         if (f.show) wrap.hidden = !f.show(vals);
         if (f.type==="select") { const s = el(f.id), html = optHtml(f, vals); if (s.dataset.h !== html) { s.innerHTML = html; s.dataset.h = html; const o = [...s.options].map(x=>x.value); if (!o.includes(String(vals[f.id]))) vals[f.id] = o[0] ?? ""; s.value = vals[f.id]; } }
         if (f.type==="seg") el(f.id).querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.seg===String(vals[f.id])));
-        if (f.type==="contact") el(f.id+"-new").hidden = vals[f.id]!=="__new";
+        if (f.type==="contact") el(f.id).innerHTML = personBtn(vals[f.id], f.optional ? "Aucune · touche pour choisir" : "Choisir la personne");
       });
     };
     fields.forEach(f => {
       const e = el(f.id);
       if (f.type==="seg") e.addEventListener("click", ev => { const b = ev.target.closest("[data-seg]"); if (b) { vals[f.id] = b.dataset.seg; sync(); } });
+      else if (f.type==="contact") e.addEventListener("click", async () => {
+        const v = await pickPerson({title: typeof f.pickTitle === "function" ? f.pickTitle(vals) : (f.pickTitle || f.label), hint: f.hint || "", suggested: vals[f.id] || f.suggested || "", query: vals[f.id] ? "" : (f.query || ""), phone: f.phone || ""});
+        if (v !== undefined) { vals[f.id] = v || ""; sync(); } });
       else { if (f.type==="amount" && vals[f.id]!=="") e.value = fmt(vals[f.id]); else if (f.type!=="select") e.value = vals[f.id] ?? "";
-        if (f.type==="contact") vals[f.id] = e.value;
         e.addEventListener("input", () => { if (f.type==="amount") { const n = parseAmt(e.value); e.value = n ? fmt(n) : ""; vals[f.id] = n; } else vals[f.id] = e.value; sync(); });
         e.addEventListener("change", () => { vals[f.id] = f.type==="amount" ? parseAmt(e.value) : e.value; sync(); }); }
     });
     sync();
-    const first = sh.querySelector("input:not([hidden]),select"); if (first && first.type!=="date") setTimeout(()=>first.focus({preventScroll:true}), 60);
+    const first = sh.querySelector("input:not([hidden]),select"); if (first && first.type!=="date" && !first.closest("[hidden]")) setTimeout(()=>first.focus({preventScroll:true}), 60);
     const err = sh.querySelector(".err");
     sh.querySelector("[data-submit]").addEventListener("click", async () => {
-      fields.forEach(f => { if (f.type==="contact") vals[f.id+"_new"] = el(f.id+"-new").value.trim(); });
       for (const f of fields) {
         if (f.show && !f.show(vals)) continue;
         const v = vals[f.id];
-        if (f.required && (f.type==="amount" ? !(v>0) : f.type==="contact" ? !(v && (v!=="__new" || vals[f.id+"_new"])) : !String(v||"").trim())) { err.textContent = f.msg || `Renseigne : ${f.label.toLowerCase()}.`; err.hidden = false; return; }
+        if (f.required && (f.type==="amount" ? !(v>0) : f.type==="contact" ? !v : !String(v||"").trim())) { err.textContent = f.msg || `Renseigne : ${f.label.toLowerCase()}.`; err.hidden = false; return; }
       }
       const r = await onSubmit(vals); if (r !== false) closeSheet();
     });
@@ -1395,7 +1484,7 @@ function mmParse(msg, defaultOp){
     loan: isBank && type === "out" && /pr[eê]t|[ée]ch[ée]ance|remb|loan/i.test(msg), raw: msg.slice(0, 600)};
 }
 function mmSuggest(p){
-  const c = p.phone ? contactsReal().find(x => String(x.phone||"").replace(/\D/g, "").slice(-8) === p.phone) : null;
+  const c = p.noContact ? null : p.contactId ? get(p.contactId) : p.phone ? contactsReal().find(x => String(x.phone||"").replace(/\D/g, "").slice(-8) === p.phone) : null;
   const prev = txs(t => (c && t.contactId === c.id) || (p.name && (t.note||"").toLowerCase().includes(p.name.toLowerCase())) || (p.label && (t.note||"").toLowerCase() === p.label.toLowerCase())).find(t => t.type === p.type);
   let space = prev ? prev.space : state.space, cat = prev ? prev.cat : (p.type === "in" ? "autres_in" : "autres");
   if (!prev && p.loan) { space = "perso"; cat = "pret"; }
@@ -1451,9 +1540,21 @@ function mmImportSheet(){
     });
   });
 }
+/** Demande qui a envoyé / reçu l'argent et l'enregistre sur l'opération en attente. */
+async function askPerson(p){
+  const sg = mmSuggest(p), lu = [p.name, p.phone ? p.phone.replace(/(\d{2})(?=\d)/g, "$1 ") : ""].filter(Boolean).join(" · ");
+  const v = await pickPerson({title: p.type === "in" ? "Qui t'a envoyé cet argent ?" : "À qui as-tu envoyé cet argent ?",
+    hint: `${p.type === "in" ? "+" : "−"} ${money(p.amount)} · ${esc(SPACE_NAME[sg.space])}${lu ? ` · lu sur le SMS : <b>${esc(lu)}</b>` : ""}`,
+    suggested: sg.contactId || "", query: sg.contactId ? "" : titleCase(p.name || ""), phone: p.phone || "", newName: p.name || ""});
+  if (v === undefined) return false;
+  const {id:_, ...body} = p;
+  return store.save(p.id, {...body, contactId: v || "", noContact: !v});
+}
 async function validatePending(p, quick){
   const sug = mmSuggest(p);
   const base = {type:p.type, space:sug.space, amount:p.amount, cat:sug.cat, date:p.date, method:p.method || p.op, accountId:p.accountId || "", contactId:sug.contactId, note:sug.note, srcKey:p.srcKey, pendingId:p.id, fee:p.fee};
+  const lu = [p.name, p.phone ? p.phone.replace(/(\d{2})(?=\d)/g, "$1 ") : ""].filter(Boolean).join(" · ");
+  Object.assign(base, {personHint: lu ? `Lu sur le SMS : <b>${esc(lu)}</b>` : "", personQuery: p.name ? titleCase(p.name) : "", personPhone: p.phone || ""});
   if (!quick) return txForm({...base, title:"Valider l'opération", intro:`${esc(p.op)} · ${esc(NATURE_L[p.nature])}${p.fee ? ` · frais ${money(p.fee)}` : ""}${p.balance ? ` · solde ${money(p.balance)}` : ""}`});
   const extra = {...(base.contactId?{contactId:base.contactId}:{}), ...(base.accountId?{accountId:base.accountId}:{})};
   const items = [[newId("tx"), {kind:"tx", space:base.space, type:base.type, amount:base.amount, cat:base.cat, date:base.date, method:base.method, note:base.note, srcKey:base.srcKey, createdAt:Date.now(), ...extra}]];
@@ -1466,7 +1567,7 @@ async function validatePending(p, quick){
 }
 SCREENS.valider = () => {
   const ps = pendingList();
-  const easy = ps.filter(x => !(x.dupOf && state.docs.has(x.dupOf))).length;
+  const easy = ps.filter(x => !(x.dupOf && state.docs.has(x.dupOf)) && (x.contactId || x.noContact)).length;
   return subHero("À valider", "Opérations lues sur tes captures de SMS") + `<div class="panel">
     <div class="btns"><button class="btn" data-act="mmImport">${ic("scan")}Nouvelle capture</button>${easy > 1 ? `<button class="btn soft" data-act="validAll">${ic("check")}Tout valider (${easy})</button>` : ""}</div>
     ${ps.length ? ps.map(p => { const sg = mmSuggest(p); return `<section class="card">
@@ -1475,6 +1576,8 @@ SCREENS.valider = () => {
       <p class="small muted num" style="margin:0">${esc(catName(sg.space, p.type, sg.cat))} · ${esc(SPACE_SHORT[sg.space])}${p.accountId && get(p.accountId) ? ` · ${esc(get(p.accountId).bank)}${get(p.accountId).last4 ? " ••" + esc(get(p.accountId).last4) : ""}` : ""}${p.fee ? ` · frais ${money(p.fee)}` : ""}${p.balance ? ` · nouveau solde ${money(p.balance)}` : ""}</p>
       ${p.dupOf && state.docs.has(p.dupOf) ? `<p class="small" style="margin:0;color:var(--warn)">Semble déjà enregistrée : ${esc(p.dupNote || "")}. Tu peux l'ignorer.</p>` : ""}
       <div class="segf dir" role="group" aria-label="Sens de l'opération"><button type="button" data-act="pendType" data-id="${esc(p.id)}" data-v="in" aria-pressed="${p.type==="in"}">${ic("down")} Entrée (crédit)</button><button type="button" data-act="pendType" data-id="${esc(p.id)}" data-v="out" aria-pressed="${p.type==="out"}">${ic("up")} Dépense (débit)</button></div>
+      <button type="button" class="pkbtn" data-act="pendPerson" data-id="${esc(p.id)}">${p.noContact ? `${ic("user")}<span class="ph">Sans personne · touche pour choisir</span>${ic("chev")}` : personBtn(p.contactId || "", p.type === "in" ? "Qui t'a envoyé cet argent ?" : "À qui as-tu envoyé cet argent ?")}</button>
+      ${!p.contactId && !p.noContact && (p.name || p.phone) ? `<p class="small muted" style="margin:-4px 0 0">Lu sur le SMS : ${esc([p.name, p.phone ? p.phone.replace(/(\d{2})(?=\d)/g, "$1 ") : ""].filter(Boolean).join(" · "))}${sg.contactId ? ` · proposé : <b>${esc((get(sg.contactId)||{}).name || "")}</b>` : ""}</p>` : ""}
       <div class="segf acct" role="group" aria-label="Compte de l'opération">${SPACES.map(k => `<button type="button" data-act="pendSpace" data-id="${esc(p.id)}" data-v="${k}" aria-pressed="${sg.space===k}" style="--a:${ACCT[k].color}">${ic(ACCT[k].icon)} ${SPACE_SHORT[k]}</button>`).join("")}</div>
       <details><summary class="small muted" style="cursor:pointer">Texte lu</summary><p class="small muted" style="margin:6px 0 0">${esc(p.raw)}</p></details>
       <div class="btns"><button class="btn" data-act="validQuick" data-id="${esc(p.id)}">${ic("check")}Valider</button><button class="btn soft" data-act="validEdit" data-id="${esc(p.id)}">${ic("edit")}Corriger</button><button class="btn ghost" data-act="validDrop" data-id="${esc(p.id)}">Ignorer</button></div></section>`; }).join("")
@@ -1494,7 +1597,8 @@ function txForm(preset={}, existing){
     {id:"date", type:"date", label:"Date", value:e.date||preset.date||(state.month===ymOf(NOW)?TODAY:state.month+"-01"), required:true, half:true},
     {id:"method", type:"select", label:"Moyen", options:METHODS.map(m=>[m,m]), value:e.method||preset.method||"Espèces", half:true},
     {id:"accountId", type:"select", label:"Compte concerné", options:[["","— Aucun —"],...accs.map(a=>[a.id,a.bank+(a.last4?" ••"+a.last4:"")])], value:e.accountId||preset.accountId||(["Banque","Carte"].includes(e.method||preset.method||"") && accs[0] ? accs[0].id : ""), show:v=>accs.length>0 && ["Banque","Carte","T-Money","Flooz"].includes(v.method)},
-    {id:"contactId", type:"contact", label:"Personne (facultatif)", optional:true, value:e.contactId||preset.contactId||""},
+    {id:"contactId", type:"contact", label: preset.pendingId ? "Personne" : "Personne (facultatif)", optional:true, value:e.contactId||preset.contactId||"",
+      pickTitle: v => v.type === "in" ? "Qui t'a envoyé cet argent ?" : "À qui as-tu envoyé cet argent ?", hint: preset.personHint || "", query: preset.personQuery || "", phone: preset.personPhone || ""},
     {id:"note", type:"text", label:"Libellé (facultatif)", value:e.note||preset.note||"", placeholder:"Ex. : courses au marché"}
   ];
   if (preset.fee) fields.push({id:"fee", type:"seg", label:`Frais de ${money(preset.fee)}`, options:[["yes","Ajouter comme dépense"],["no","Ne pas compter"]], value:"yes", show:v=>v.type==="out"});
@@ -2039,7 +2143,10 @@ document.addEventListener("click", e => {
     logout: () => { const n = pendingCount(); if (n && !el.dataset.armed) { el.dataset.armed = "1"; el.lastChild.textContent = `${n} modif. pas encore envoyée${n>1?"s":""} : appuie encore`; toast("Elles resteront sur ce téléphone et partiront à ta prochaine connexion."); return; } logout(); },
     relogin: () => authView("login", "Ta session a expiré : reconnecte-toi pour synchroniser."),
     exportCsv, exportJson, testPush, mmImport: mmImportSheet,
-    validQuick: async () => { const p = get(id); if (p && await validatePending(p, true)) toast("Opération validée"); },
+    validQuick: async () => { let p = get(id); if (!p) return;
+      if (!p.contactId && !p.noContact) { if (!(await askPerson(p))) return; p = get(id); }
+      if (await validatePending(p, true)) toast("Opération validée"); },
+    pendPerson: async () => { const p = get(id); if (p) await askPerson(p); },
     validEdit: () => { const p = get(id); if (p) validatePending(p, false); },
     validDrop: async () => { const p = get(id); if (!p) return;
       const keys = [...(settings().ignoredKeys || []), p.srcKey].filter(Boolean).slice(-500);
@@ -2047,7 +2154,9 @@ document.addEventListener("click", e => {
     pendSpace: async () => { const p = get(id); if (!p || p.space === v) return; const {id:_, ...body} = p; await store.save(id, {...body, space:v}); },
     pendType: async () => { const p = get(id); if (!p || p.type === v) return; const {id:_, ...body} = p;
       await store.save(id, {...body, type:v, cat:undefined}); },
-    validAll: async () => { if (!el.dataset.armed) { el.dataset.armed = "1"; el.lastChild.textContent = "Appuie encore pour valider"; return; } let n = 0; for (const p of pendingList().filter(x => !(x.dupOf && state.docs.has(x.dupOf)))) if (await validatePending(p, true)) n++; toast(`${n} opération${n>1?"s":""} validée${n>1?"s":""}` + (pendingList().length ? " · les doublons possibles restent à trier" : "")); }, legacy: () => { ls.del("mf5-legacy-done"); offerLegacy(); },
+    validAll: async () => { if (!el.dataset.armed) { el.dataset.armed = "1"; el.lastChild.textContent = "Appuie encore pour valider"; return; } let n = 0; for (const p of pendingList().filter(x => !(x.dupOf && state.docs.has(x.dupOf)) && (x.contactId || x.noContact))) if (await validatePending(p, true)) n++;
+      const wait = pendingList().filter(x => !x.contactId && !x.noContact).length;
+      toast(`${n} opération${n>1?"s":""} validée${n>1?"s":""}` + (wait ? ` · ${wait} attend${wait>1?"ent":""} que tu choisisses la personne` : pendingList().length ? " · les doublons possibles restent à trier" : "")); }, legacy: () => { ls.del("mf5-legacy-done"); offerLegacy(); },
     editTx: () => { const t = get(id); if (t) txForm({}, t); },
     newDebt: () => debtForm(null, id),
     editDebt: () => { if (realOnly(id)) debtForm(get(id)); else toast("C'est un exemple."); },
