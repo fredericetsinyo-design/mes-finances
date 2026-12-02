@@ -873,7 +873,7 @@ SCREENS.home = () => {
     ${spaceSeg(true)}
     <div>${monthNav()}<div class="bal num">${t.net<0?"−":""}${fmt(Math.abs(t.net))}<small>F CFA</small></div>
     <div class="ballbl">Solde du mois · ${esc(SPACE_NAME[sp])} · <span class="num">+${fmt(t.in)} / −${fmt(t.out)}</span></div>${syncChip()}</div>
-    <div class="quick">${quick}</div></header><div class="panel">${sampleBanner()}`;
+    <div class="quick">${quick}</div></header><div class="panel">${sampleBanner()}${sp === "perso" ? contactsAsk(true) : ""}`;
   if (rem.length) h += `<section class="card"><div class="ch"><h2>Rappels</h2><button class="link" data-act="go" data-v="rappels">Tout voir</button></div>${remList(rem.slice(0,3))}</section>`;
   if (sp==="lambano") {
     const by = {}; mtx.filter(x=>x.type==="in").forEach(x => by[x.cat] = (by[x.cat]||0) + x.amount);
@@ -1208,10 +1208,17 @@ SCREENS.impots = () => {
 };
 
 /* --- Contacts --- */
+function contactsAsk(home){
+  const st = settings().contactsAsked; if (st === "done" || st === "never" || (home && st) || state.demo || contactsReal().length >= 5) return "";
+  return `<section class="card" style="background:var(--brand-soft)"><div class="ch"><h2>${ic("users")} Accès à tes contacts</h2></div>
+    <p class="small" style="margin:0">Autorise l'appli à lire les contacts de ton téléphone pour choisir directement qui t'a payé, à qui tu dois ou qui te doit de l'argent.</p>
+    <div class="btns"><button class="btn" data-act="contactsAllow">Autoriser l'accès</button><button class="btn ghost" data-act="contactsLater">Plus tard</button></div></section>`;
+}
 SCREENS.contacts = () => {
   const q = state.q.toLowerCase(), cs = contactsReal().filter(c => !q || c.name.toLowerCase().includes(q) || String(c.phone||"").includes(q));
   return subHero("Contacts", "Personnes à régler ou à encaisser") + `<div class="panel">
-    <div class="btns"><button class="btn" data-act="importContacts">${ic("google")}Importer mes contacts Google</button><button class="btn soft" data-act="contact" data-id="new">${ic("plus")}Ajouter</button></div>
+    ${contactsAsk()}
+    <div class="btns"><button class="btn" data-act="importContacts">${ic("users")}Importer mes contacts</button><button class="btn soft" data-act="contact" data-id="new">${ic("plus")}Ajouter</button></div>
     <div class="field"><input id="q" type="search" placeholder="Rechercher un nom ou un numéro" value="${esc(state.q)}" aria-label="Rechercher"></div>
     <section class="card">${cs.length?`<div class="list">${cs.map(c => { const owed = list("debt",d=>d.contactId===c.id).map(d=>({...d,...debtInfo(d)})); const plus = owed.filter(d=>d.direction==="owed").reduce((s,d)=>s+d.rest,0), minus = owed.filter(d=>d.direction==="owe").reduce((s,d)=>s+d.rest,0);
       return `<button class="row" data-act="go" data-v="contact" data-id="${esc(c.id)}">${avatar(c.name,c.photo,44)}<span class="t"><b>${esc(c.name)}</b><span>${esc(c.phone||c.email||"")}</span></span><span class="a num">${plus?`<span style="color:var(--good);font-size:13.5px;font-weight:700">+${fmt(plus)}</span>`:""}${minus?`<span style="color:var(--bad);font-size:13.5px;font-weight:700">−${fmt(minus)}</span>`:""}</span></button>`; }).join("")}</div>`
@@ -1283,7 +1290,7 @@ function pickPerson({title = "Choisir une personne", hint = "", suggested = "", 
   return new Promise(resolve => {
     pickResolve = resolve;
     const people = contactsReal().map(c => { const n = normTxt(c.name); return {c, n, w: n.split(/[\s\-'.,()]+/).filter(Boolean), d: String(c.phone || "").replace(/\D/g, "")}; });
-    const canPhone = !!(navigator.contacts && navigator.contacts.select);
+    const canPhone = true;
     $("#pickRoot").innerHTML = `<div class="pick-ov" id="pkOv"><div class="pick-sh" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div>
       <div class="ch"><h3>${esc(title)}</h3><button class="link" data-pk="none">Sans personne</button></div>
       ${hint ? `<p class="small muted" style="margin:0">${hint}</p>` : ""}
@@ -1329,8 +1336,9 @@ function pickPerson({title = "Choisir une personne", hint = "", suggested = "", 
       if (b.dataset.pk === "new") { const name = titleCase(q.value.trim()) || titleCase(newName); if (!name) return;
         const id = newId("ct"); if (await store.save(id, {kind:"contact", name, phone: phone || ""})) closePick(id); return; }
       if (b.dataset.pk === "phone") {
-        try { const [c] = await navigator.contacts.select(["name","tel"], {multiple:false}); if (!c) return;
-          const name = (c.name && c.name[0]) || "", tel = (c.tel && c.tel[0]) || "", d8 = tel.replace(/\D/g, "").slice(-8);
+        if (!CAN_PICK()) return phoneContactsHelp();
+        try { const [c] = (await phoneContacts(false)) || []; if (!c) return;
+          const name = c.name || "", tel = c.phone || "", d8 = tel.replace(/\D/g, "").slice(-8);
           const found = d8.length === 8 ? contactsReal().find(x => String(x.phone || "").replace(/\D/g, "").slice(-8) === d8) : contactsReal().find(x => normTxt(x.name) === normTxt(name));
           if (found) return closePick(found.id);
           const id = newId("ct"); if (await store.save(id, {kind:"contact", name: name || tel, phone: tel})) closePick(id);
@@ -1942,20 +1950,49 @@ function addMenu(){
 }
 
 /* --- Contacts import : téléphone ou fichier vCard (export Google Contacts) --- */
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const CAN_PICK = () => !!(navigator.contacts && navigator.contacts.select);
+/** Ouvre la liste de contacts du téléphone (le téléphone demande l'autorisation). Résout la liste choisie, ou null. */
+async function phoneContacts(multiple){
+  if (!CAN_PICK()) { phoneContactsHelp(); return null; }
+  try { const res = await navigator.contacts.select(["name","tel","email"], {multiple});
+    return res.map(c => ({name:(c.name&&c.name[0])||(c.tel&&c.tel[0])||(c.email&&c.email[0])||"", phone:(c.tel&&c.tel[0])||"", email:(c.email&&c.email[0])||""})).filter(c => c.name); }
+  catch(e){ toast("Accès aux contacts refusé ou annulé."); return null; }
+}
+function vcfInput(){ return `<label class="btn wide" style="cursor:pointer">${ic("users")}Choisir le fichier de contacts (.vcf)<input id="vcfIn" type="file" accept=".vcf,text/vcard,text/x-vcard" hidden></label>`; }
+function bindVcf(sh){ const i = sh.querySelector("#vcfIn"); if (!i) return;
+  i.addEventListener("change", e => { const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader(); r.onload = () => { const items = parseVcf(String(r.result)); closePick(undefined); closeSheet();
+      if (!items.length) toast("Aucun contact trouvé dans ce fichier."); else { saveSettings({contactsAsked:"done"}); showContactPicker(items, "du fichier"); } };
+    r.onerror = () => toast("Ce fichier ne peut pas être lu."); r.readAsText(f); }); }
+function phoneContactsHelp(){
+  closePick(undefined);
+  const step = (n, t) => `<li style="margin:6px 0">${t}</li>`;
+  openSheet(IS_IOS ? `<h3>Autoriser l'accès à tes contacts</h3>
+    <p class="small muted" style="margin:0">Sur iPhone, Apple garde l'accès des applis web aux contacts derrière un réglage à activer une seule fois. Deux possibilités :</p>
+    <section class="card" style="margin:0"><h2 style="font-size:15.5px">1. Activer le choix de contacts (une fois)</h2><ol class="small" style="margin:0;padding-left:20px">
+      ${step(1, "Ouvre <b>Réglages</b> › <b>Apps</b> › <b>Safari</b> (sur iOS plus ancien : <b>Réglages › Safari</b>).")}
+      ${step(2, "Tout en bas : <b>Avancé</b> › <b>Feature Flags</b> (ou <b>Fonctionnalités expérimentales</b>).")}
+      ${step(3, "Active <b>Contact Picker API</b>.")}
+      ${step(4, "Ferme complètement Mes Finances (balaye-la vers le haut) et rouvre-la. Le bouton <b>Contacts du téléphone</b> ouvrira ta liste : l'iPhone te demande alors l'accès, et tu coches une, plusieurs ou toutes les personnes.")}</ol></section>
+    <section class="card" style="margin:0"><h2 style="font-size:15.5px">2. Tout importer d'un coup avec un fichier</h2><ol class="small" style="margin:0;padding-left:20px">
+      ${step(1, "Ouvre l'app <b>Contacts</b>, touche <b>Listes</b> en haut à gauche.")}
+      ${step(2, "Appuie longuement sur <b>Tous les contacts</b> › <b>Exporter</b> › <b>Enregistrer dans Fichiers</b>.")}
+      ${step(3, "Reviens ici et choisis ce fichier : tu pourras tout sélectionner en une fois.")}</ol>${vcfInput()}</section>`
+    : `<h3>Accès aux contacts</h3><p class="small muted" style="margin:0">Ce navigateur ne sait pas ouvrir la liste de contacts du téléphone. Ouvre l'appli dans <b>Google Chrome</b> (Android), ou importe un fichier de contacts.</p>
+    <p class="small muted" style="margin:0">Pour tous tes contacts Gmail : sur <b>contacts.google.com</b>, choisis <b>Exporter → vCard</b>, puis sélectionne ce fichier ici.</p>${vcfInput()}`, sh => bindVcf(sh));
+}
 function importContacts(){
   if (state.demo) { toast("Mode découverte : crée ton compte pour importer tes contacts."); return; }
-  const phone = !!(navigator.contacts && navigator.contacts.select);
   openSheet(`<h3>Importer des contacts</h3><div class="menu">
-    ${phone ? `<button data-m="phone"><span class="ico">${ic("phone")}</span><span><b>Contacts du téléphone</b><span>Choisis une ou plusieurs personnes</span></span></button>` : ""}
+    <button data-m="phone"><span class="ico">${ic("phone")}</span><span><b>Contacts du téléphone</b><span>${CAN_PICK() ? "Le téléphone te demande l'accès, puis tu choisis une, plusieurs ou toutes les personnes" : IS_IOS ? "Autoriser l'accès sur iPhone : la marche à suivre" : "Ouvrir la liste de contacts du téléphone"}</span></span></button>
     <label style="display:grid;grid-template-columns:42px 1fr;gap:12px;align-items:center;background:var(--bg);border-radius:14px;padding:10px 12px;cursor:pointer"><span class="ico" style="width:42px;height:42px;background:var(--brand-soft);color:var(--brand)">${ic("users")}</span><span><b style="display:block;font-size:14.5px">Fichier de contacts (.vcf)</b><span class="small muted">Tous tes contacts Gmail d'un coup</span></span><input id="vcfIn" type="file" accept=".vcf,text/vcard,text/x-vcard" hidden></label></div>
     <p class="small muted" style="margin:0">Pour tous tes contacts Gmail : sur <b>contacts.google.com</b>, choisis <b>Exporter → vCard</b>, puis sélectionne ce fichier ici. Tu pourras ensuite tout sélectionner en une fois.</p>`, sh => {
     const b = sh.querySelector('[data-m="phone"]');
     if (b) b.addEventListener("click", async () => {
-      try { const res = await navigator.contacts.select(["name","tel","email"], {multiple:true});
-        const items = res.map(c => ({name:(c.name&&c.name[0])||(c.tel&&c.tel[0])||(c.email&&c.email[0])||"", phone:(c.tel&&c.tel[0])||"", email:(c.email&&c.email[0])||""})).filter(c => c.name);
-        closeSheet(); if (items.length) showContactPicker(items, "du téléphone"); }
-      catch(e){ toast("Accès aux contacts refusé ou annulé."); }
-    });
+      if (!CAN_PICK()) return phoneContactsHelp();
+      const items = await phoneContacts(true); if (!items) return;
+      closeSheet(); saveSettings({contactsAsked:"done"}); if (items.length) showContactPicker(items, "du téléphone"); });
     sh.querySelector("#vcfIn").addEventListener("change", e => { const f = e.target.files[0]; if (!f) return;
       const r = new FileReader(); r.onload = () => { const items = parseVcf(String(r.result)); closeSheet();
         if (!items.length) toast("Aucun contact trouvé dans ce fichier."); else showContactPicker(items, "du fichier"); };
@@ -2300,6 +2337,9 @@ document.addEventListener("click", e => {
     loan: () => { if (id==="new") loanForm(); else if (realOnly(id)) loanForm(get(id)); else toast("C'est un exemple."); },
     loanPay: () => { const l = get(id); if (!realOnly(id)) { toast("C'est un exemple. Ajoute ton propre prêt."); return; } const li = loanInfo(l);
       txForm({type:"out", space:"perso", cat:"pret", amount:Math.round(li.monthly), loanId:l.id, method: l.accountId ? "Banque" : "Espèces", accountId:l.accountId||"", date: li.next.date<=TODAY ? li.next.date : TODAY, note:`Échéance ${li.next.i}/${l.months} · ${l.label}`, title:"Payer l'échéance", intro:`${esc(l.bank)} · échéance du ${esc(dateTxt(li.next.date))}`}); },
+    contactsAllow: async () => { if (!CAN_PICK()) return phoneContactsHelp();
+      const items = await phoneContacts(true); if (!items) return; await saveSettings({contactsAsked:"done"}); if (items.length) showContactPicker(items, "du téléphone"); },
+    contactsLater: async () => { await saveSettings({contactsAsked: settings().contactsAsked === "later" ? "never" : "later"}); toast("Tu pourras le faire depuis Contacts › Importer mes contacts."); },
     importContacts, contact: () => contactForm(id==="new" ? null : get(id)),
     syncNow: () => { if (!navigator.onLine) toast("Pas de connexion pour l'instant : la synchro se fera automatiquement au retour du réseau."); else sync(); },
     saveName: async () => { const n = $("#pName").value.trim(); if (await saveSettings({name:n})) toast("Nom enregistré"); }
