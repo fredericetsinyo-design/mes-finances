@@ -1492,10 +1492,33 @@ function mmSplit(text){
   const blocks = t.split(/\n\s*\n/).map(b => b.replace(/\n/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
   const out = []; let carry = "";
   blocks.forEach(b => {
-    const parts = b.split(/(?=\b(?:Vous avez|Vous venez|Transfert|Retrait|D[ée]p[ôo]t|Paiement|Votre compte|Votre paiement|Achat|Reception|Réception|Cher client|Dear customer|Your account|(?:Debit|Credit)\s*:))/i).map(x => x.trim()).filter(Boolean);
-    parts.forEach(x => { MM_AMT.lastIndex = 0; if (MM_AMT.test(x)) { out.push((carry + " " + x).trim()); carry = ""; } else carry = (carry + " " + x).trim(); });
+    const parts = b.split(/(?=\b(?:Vous avez|Vous venez|Transfert|Retrait|D[ée]p[ôo]t|Paiement|Votre (?:compte|paiement|transfert|retrait|d[ée]p[ôo]t|achat|transaction|op[ée]ration)|Achat|Reception|Réception|Envoi d|Cher client|Ch[eè]re? abonn|Dear customer|Your account|Mixx by Yas\s*:|(?:Debit|Credit)\s*:))/i).map(x => x.trim()).filter(Boolean)
+      .flatMap(cutAfterBalance);
+    parts.forEach(x => { if (mainAmt(x)) { out.push((carry + " " + x).trim()); carry = ""; } else carry = (carry + " " + x).trim(); });
   });
   return out;
+}
+/** Y a-t-il un montant d'opération (pas un solde ni des frais) dans ce texte ? */
+function mainAmt(x){ const low = x.toLowerCase(); let m; MM_AMT.lastIndex = 0;
+  while ((m = MM_AMT.exec(x))) { const before = low.slice(Math.max(0, m.index - 24), m.index);
+    if (!/(frais|solde|commission|taxe|tva|disponible|bal|balance)\W*$|solde[^0-9]*$/.test(before) && mmNum(m[1] || m[2])) return true; }
+  return false; }
+/** Quand l'OCR colle deux SMS, coupe juste après le « nouveau solde » (et sa référence) si une autre opération suit. */
+function cutAfterBalance(x){
+  const BAL = /solde[^0-9]{0,30}?(?:(?:XOF|F\s?CFA|FCFA|CFA)\s*:?\s*)?\d{1,3}(?:[ .,]\d{3})*(?:[.,]\d{2})?\s*(?:F\s?CFA|FCFA|XOF|CFA|F\b)?/gi;
+  const res = []; let rest = x;
+  for (let g = 0; g < 40; g++) {
+    let m, cut = -1; BAL.lastIndex = 0;
+    while ((m = BAL.exec(rest))) {
+      let end = m.index + m[0].length;
+      const tail = rest.slice(end).match(/^\s*[.,;]?\s*(?:(?:r[ée]f(?:[ée]rence)?|id|txn|trans(?:action)?\s*id)\s*[:.]?\s*[A-Z0-9][A-Z0-9.\-]{3,}\s*[.,;]?)?/i);
+      if (tail) end += tail[0].length;
+      if (mainAmt(rest.slice(end))) { cut = end; break; }
+    }
+    if (cut < 0) break;
+    res.push(rest.slice(0, cut).trim()); rest = rest.slice(cut).trim();
+  }
+  res.push(rest); return res.filter(Boolean);
 }
 const BANKS = /\b(orabank|ecobank|btci|utb|bank of africa|boa|soci[ée]t[ée] g[ée]n[ée]rale|sgb|sgtg|coris|nsia|bia\b|banque atlantique|atlantique|bsic|uba|sunu|bridge bank|afriland|oragroup|diamond|ibt|cbao)\b/i;
 function mmParse(msg, defaultOp){
@@ -1587,9 +1610,16 @@ function findDup(x){
 }
 function pendingList(){ return list("pending", null, state.docs).sort((a,b) => b.date.localeCompare(a.date) || (b.createdAt||0)-(a.createdAt||0)); }
 async function addPendingFromText(text, op){
-  const have = new Set([...list("pending", null, state.docs).map(x => x.srcKey), ...list("tx", t => t.srcKey, state.docs).map(t => t.srcKey), ...(settings().ignoredKeys || [])]);
-  const found = mmSplit(text).map(x => mmParse(x, op)).filter(Boolean);
-  const fresh = found.filter(x => !have.has(x.srcKey) && (have.add(x.srcKey), true));
+  const pend = new Set(list("pending", null, state.docs).map(x => x.srcKey)), done = new Set(list("tx", t => t.srcKey, state.docs).map(t => t.srcKey)), ign = new Set(settings().ignoredKeys || []);
+  // Chaque capture est lue en entier. Deux SMS identiques dans la même capture sont deux opérations (clé #2, #3…) ;
+  // la même opération vue sur deux captures qui se chevauchent n'est comptée qu'une fois.
+  const byKey = new Map();
+  (Array.isArray(text) ? text : [text]).forEach(t => { const seen = {};
+    mmSplit(t).map(x => mmParse(x, op)).filter(Boolean).forEach(x => { const k = x.srcKey; seen[k] = (seen[k] || 0) + 1;
+      if (seen[k] > 1) x.srcKey = k + "#" + seen[k]; if (!byKey.has(x.srcKey)) byKey.set(x.srcKey, x); }); });
+  const found = [...byKey.values()];
+  const stat = {done: 0, ign: 0, pend: 0};
+  const fresh = found.filter(x => { if (done.has(x.srcKey)) { stat.done++; return false; } if (ign.has(x.srcKey)) { stat.ign++; return false; } if (pend.has(x.srcKey)) { stat.pend++; return false; } return true; });
   fresh.forEach(x => { const d = findDup(x); if (d) { x.dupOf = d.id; x.dupNote = `${d.note || catName(d.space, d.type, d.cat)} · ${dateTxt(d.date,{day:"numeric",month:"short"})}`; } });
   const created = [];
   for (const op of ["T-Money", "Flooz"]) {
@@ -1607,7 +1637,21 @@ async function addPendingFromText(text, op){
     mine.forEach(x => { x.accountId = w.id; });
   }
   if (fresh.length) await store.saveMany(fresh.map(x => [newId("pend"), {kind:"pending", ...x, createdAt:Date.now()}]));
-  return {found: found.length, added: fresh.length, created};
+  return {found: found.length, added: fresh.length, created, ...stat};
+}
+/** Prépare la capture pour la lecture : niveaux de gris, mode sombre inversé, contraste, agrandie si petite. */
+async function ocrPrep(file){
+  try {
+    const img = await createImageBitmap(file);
+    const k = img.width < 1100 ? Math.min(2, 1400 / img.width) : 1, W = Math.round(img.width * k), H = Math.round(img.height * k);
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const cx = cv.getContext("2d", {willReadFrequently: true}); cx.drawImage(img, 0, 0, W, H);
+    const d = cx.getImageData(0, 0, W, H), px = d.data; let sum = 0;
+    for (let i = 0; i < px.length; i += 4) { const g = 0.299 * px[i] + 0.587 * px[i+1] + 0.114 * px[i+2]; px[i] = g; sum += g; }
+    const inv = sum / (px.length / 4) < 110;
+    for (let i = 0; i < px.length; i += 4) { let g = px[i]; if (inv) g = 255 - g; g = Math.max(0, Math.min(255, (g - 128) * 1.35 + 128)); px[i] = px[i+1] = px[i+2] = g; }
+    cx.putImageData(d, 0, 0); return cv;
+  } catch(e){ return file; }
 }
 function mmImportSheet(){
   if (demoBlock()) return;
@@ -1619,7 +1663,10 @@ function mmImportSheet(){
     <button class="btn soft wide" id="mmGo">Lire le texte collé</button>`, sh => {
     let op = "T-Money";
     sh.querySelector("#mmOp").addEventListener("click", e => { const b = e.target.closest("[data-seg]"); if (!b) return; op = b.dataset.seg; sh.querySelectorAll("#mmOp button").forEach(x => x.setAttribute("aria-pressed", x === b)); });
-    const finish = r => { closeSheet(); if (!r.found) toast("Aucune opération reconnue. Essaie une capture plus nette ou colle le texte du SMS."); else { toast((r.added ? `${r.added} opération${r.added>1?"s":""} à valider` : "Ces opérations sont déjà dans l'appli.") + (r.created && r.created.length ? ` · compte ${r.created.join(" et ")} créé pour suivre ton solde` : "")); state.stack = [{s:"home"},{s:"valider"}]; render(); } };
+    const finish = r => { closeSheet(); if (!r.found) { toast("Aucune opération reconnue. Essaie une capture plus nette ou colle le texte du SMS."); return; }
+      const bits = [r.done && `${r.done} déjà enregistrée${r.done>1?"s":""}`, r.pend && `${r.pend} déjà en attente`, r.ign && `${r.ign} ignorée${r.ign>1?"s":""} avant`].filter(Boolean);
+      toast(`${r.found} opération${r.found>1?"s":""} lue${r.found>1?"s":""} : ` + (r.added ? `${r.added} nouvelle${r.added>1?"s":""} à valider` : "aucune nouvelle") + (bits.length ? " · " + bits.join(" · ") : "") + (r.created && r.created.length ? ` · compte ${r.created.join(" et ")} créé` : ""), 6000);
+      if ((r.added || r.pend) && top().s !== "valider") state.stack = [{s:"home"},{s:"valider"}]; render(); };
     sh.querySelector("#mmGo").addEventListener("click", async () => { const t = sh.querySelector("#mmText").value; if (!t.trim()) return toast("Colle d'abord le texte d'un SMS."); finish(await addPendingFromText(t, op)); });
     sh.querySelector("#mmFiles").addEventListener("change", async e => {
       const files = [...e.target.files]; if (!files.length) return;
@@ -1628,9 +1675,9 @@ function mmImportSheet(){
       try {
         say(ocrWorker ? "Lecture…" : "Préparation du module de lecture (4 Mo la première fois, ensuite hors ligne)…");
         let idx = 0; const w = await getOcr(pc => say(`Lecture de la capture ${idx}/${files.length}… ${pc} %`));
-        let text = "";
-        for (const f of files) { idx++; say(`Lecture de la capture ${idx}/${files.length}…`); const { data } = await w.recognize(f); text += "\n\n" + data.text; }
-        finish(await addPendingFromText(text, op));
+        const texts = [];
+        for (const f of files) { idx++; say(`Lecture de la capture ${idx}/${files.length}…`); const { data } = await w.recognize(await ocrPrep(f)); texts.push(data.text); }
+        finish(await addPendingFromText(texts, op));
       } catch(err){ say(navigator.onLine ? "La lecture a échoué : " + (err && err.message || err) : "Il faut une connexion internet la première fois pour télécharger le module de lecture."); }
     });
   });
@@ -2265,7 +2312,7 @@ function authView(view, msg, extra){
 }
 
 let toastT;
-function toast(msg){ let t = $(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role","status"); document.body.appendChild(t); } t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(()=>{ t.hidden = true; }, 3000); }
+function toast(msg, ms = 3000){ let t = $(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role","status"); document.body.appendChild(t); } t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(()=>{ t.hidden = true; }, ms); }
 
 /* ================= Events ================= */
 document.addEventListener("click", e => {
