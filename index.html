@@ -305,21 +305,21 @@ html,body,button,a,label,[data-act]{touch-action:manipulation}
 /* ================= Constants ================= */
 const CATS = {
   perso:{
-    out:[["alim","Alimentation"],["transport","Transport"],["logement","Logement"],["factures","Eau, électricité, internet"],["sante","Santé"],["famille","Famille"],["dime","Dîme"],["dons","Offrandes & dons"],["pret","Remboursement prêt"],["loisirs","Loisirs"],["autres","Autres dépenses"]],
-    in:[["salaire","Salaire"],["prestations","Prestations"],["dons_recus","Dons reçus"],["remb_recu","Remboursement reçu"],["autres_in","Autres revenus"]]
+    out:[["alim","Alimentation"],["transport","Transport"],["logement","Logement"],["factures","Eau, électricité, internet"],["sante","Santé"],["famille","Famille"],["dime","Dîme"],["dons","Offrandes & dons"],["pret","Remboursement prêt"],["placement","Placements (FCP)"],["loisirs","Loisirs"],["autres","Autres dépenses"]],
+    in:[["salaire","Salaire"],["prestations","Prestations"],["dons_recus","Dons reçus"],["remb_recu","Remboursement reçu"],["rachat_fcp","Rachats & dividendes FCP"],["autres_in","Autres revenus"]]
   },
   lambano:{
     out:[["evenements","Cultes & événements"],["social","Aide sociale"],["materiel","Matériel"],["transport","Transport"],["com","Communication & internet"],["location","Location de salle"],["autres","Autres dépenses"]],
     in:[["cotisations","Cotisations"],["dons","Dons"],["offrandes","Offrandes"],["autres_in","Autres entrées"]]
   },
   pro:{
-    out:[["materiel","Matériel"],["prestataires","Prestataires"],["salaires","Salaires & primes"],["transport","Transport"],["com","Internet & téléphone"],["location","Location matériel/salle"],["marketing","Marketing"],["taxes","Impôts & taxes"],["autres","Autres dépenses"]],
-    in:[["photo","Couverture photo"],["video","Couverture vidéo"],["livestream","Gestion de livestream"],["event","Événementiel"],["autres_in","Autres revenus"]]
+    out:[["materiel","Matériel"],["prestataires","Prestataires"],["salaires","Salaires & primes"],["transport","Transport"],["com","Internet & téléphone"],["location","Location matériel/salle"],["marketing","Marketing"],["taxes","Impôts & taxes"],["placement","Placements (FCP)"],["autres","Autres dépenses"]],
+    in:[["photo","Couverture photo"],["video","Couverture vidéo"],["livestream","Gestion de livestream"],["event","Événementiel"],["rachat_fcp","Rachats & dividendes FCP"],["autres_in","Autres revenus"]]
   }
 };
 const CAT_ICON = {alim:"cart",transport:"car",logement:"home",factures:"bolt",sante:"heart",famille:"users",dime:"church",dons:"heart",pret:"bank",loisirs:"film",autres:"wallet",
   salaire:"wallet",prestations:"camera",dons_recus:"heart",remb_recu:"down",autres_in:"wallet",cotisations:"users",offrandes:"church",evenements:"calendar",social:"heart",
-  materiel:"tool",com:"phone",prestataires:"users",salaires:"users",location:"calendar",marketing:"mega",taxes:"bank",photo:"camera",video:"video",livestream:"live",event:"calendar"};
+  materiel:"tool",com:"phone",prestataires:"users",salaires:"users",location:"calendar",marketing:"mega",taxes:"bank",photo:"camera",video:"video",livestream:"live",event:"calendar",placement:"trend",rachat_fcp:"trend"};
 const METHODS = ["Espèces","T-Money","Flooz","Banque","Carte"];
 const SPACES = ["perso","lambano","pro"];
 const SPACE_NAME = {perso:"Personnel", lambano:"Lambano", pro:"Berekia Multiservices"};
@@ -351,7 +351,7 @@ const P = {
   edit:"M4 20h4L19 9l-4-4L4 16zM13 7l4 4", check:"M5 12l5 5 9-10", lock:"M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3",
   swap:"M7 7h12l-3-3M17 17H5l3 3", google:"M20 12a8 8 0 1 1-2.4-5.7M20 5v5h-5", mail:"M3 6h18v12H3zM3 7l9 7 9-7",
   sheet:"M5 3h14v18H5zM5 9h14M5 15h14M11 3v18", scan:"M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10", inbox:"M4 13l2-8h12l2 8v6H4zM4 13h5l1 2h4l1-2h5", live:"M12 13a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8",
-  receipt:"M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3", logout:"M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10", key:"M8 15a4 4 0 1 1 3.5-6H21v3h-2v3h-3v-3h-4.5A4 4 0 0 1 8 15z"
+  receipt:"M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3", trend:"M3 17l6-6 4 4 8-8M15 7h6v6", logout:"M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10", key:"M8 15a4 4 0 1 1 3.5-6H21v3h-2v3h-3v-3h-4.5A4 4 0 0 1 8 15z"
 };
 const ic = (n, cls="i") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]||P.wallet}"/></svg>`;
 
@@ -642,7 +642,7 @@ function txs(pred, src){ return list("tx", pred, src).sort((a,b)=> b.date.locale
 function totals(arr){ let i=0,o=0; arr.forEach(t => t.type==="in" ? i+=t.amount : o+=t.amount); return {in:i,out:o,net:i-o}; }
 function titheCalc(ym, src){
   const s = src ? {titheBase:"global",tithePct:10} : settings();
-  const base = list("tx", t => t.date.startsWith(ym) && !t.titheMonth && (s.titheBase==="global" ? t.space!=="lambano" : t.space===s.titheBase), src);
+  const base = list("tx", t => t.date.startsWith(ym) && !t.titheMonth && !t.fundOpId && !FCP_CATS.includes(t.cat) && (s.titheBase==="global" ? t.space!=="lambano" : t.space===s.titheBase), src);
   const profit = totals(base).net;
   const due = Math.max(0, Math.round(profit * (s.tithePct||10) / 100));
   const paid = list("tx", t => t.titheMonth===ym, src).reduce((a,t)=>a+t.amount,0);
@@ -716,7 +716,7 @@ function savingTotal(){ return list("saving").reduce((s,m)=>s+signedSaving(m),0)
 function savingMonth(ym){ const r = {auto:0, manual:0, withdraw:0}; list("saving", m => m.date.startsWith(ym)).forEach(m => r[m.type] = (r[m.type]||0) + m.amount); return r; }
 function autoSavingFor(txId, doc, isNew){
   const s = settings(), sid = "sav_" + txId, existing = state.docs.get(sid);
-  const ok = doc && doc.type==="in" && (s.autoSaveSpaces||[]).includes(doc.space) && doc.cat!=="remb_recu" && !doc.debtId;
+  const ok = doc && doc.type==="in" && (s.autoSaveSpaces||[]).includes(doc.space) && doc.cat!=="remb_recu" && !doc.debtId && !doc.fundOpId && doc.cat!=="rachat_fcp";
   if (!ok) return existing ? {remove:sid} : null;
   if (!existing && (!isNew || !s.autoSave)) return null;
   const pct = existing ? (existing.pct || s.autoSavePct) : s.autoSavePct;
@@ -936,7 +936,8 @@ SCREENS.dashboard = () => {
   const debts = list("debt").map(d => ({...d, ...debtInfo(d)}));
   const owed = debts.filter(d => d.direction==="owed").reduce((x,d)=>x+d.rest,0), owe = debts.filter(d => d.direction==="owe").reduce((x,d)=>x+d.rest,0);
   const taxes = taxOpen().reduce((x,i)=>x+i.rest,0), toCash = list("contract", c => c.status!=="terminé").reduce((x,c)=>x+contractInfo(c).rest,0);
-  const netWorth = bank + sav + owed + toCash - owe - loanRest - taxes;
+  const inv = fundsTotals().value;
+  const netWorth = bank + sav + inv + owed + toCash - owe - loanRest - taxes;
   const rem = reminders(), maxAbs = Math.max(1, ...per.map(x => Math.max(x.in, x.out)));
   return `<header class="hero"><div class="hrow"><button class="iconbtn" data-act="chooser" aria-label="Retour aux comptes">${ic("back")}</button><b style="font-size:16px">Tableau de bord</b><span style="width:40px"></span></div>
     <div>${monthNav()}<div class="bal num">${tot.net<0?"−":""}${fmt(Math.abs(tot.net))}<small>F CFA</small></div>
@@ -947,10 +948,11 @@ SCREENS.dashboard = () => {
       <span class="bar" style="margin-top:6px;display:block"><i style="width:${Math.round(Math.max(x.in,x.out)/maxAbs*100)}%;background:${ACCT[x.k].color}"></i></span></span>
       <b class="num" style="color:${x.net<0?"var(--bad)":"var(--good)"}">${x.net<0?"−":"+"}${fmt(Math.abs(x.net))} F</b></button>`).join("")}</section>
     <section class="card"><div class="ch"><h2>Patrimoine</h2><span class="small muted">aujourd'hui</span></div>
-      <div class="kv num"><div><span>Comptes bancaires</span><b>${money(bank)}</b></div><div><span>Épargne</span><b style="color:var(--gold)">${money(sav)}</b></div>
+      <div class="kv num"><div><span>Banque & Mobile Money</span><b>${money(bank)}</b></div><div><span>Épargne</span><b style="color:var(--gold)">${money(sav)}</b></div>
+      ${inv ? `<div><span>Placements (FCP)</span><b style="color:var(--brand)">${money(inv)}</b></div><div><span>Gain sur placements</span><b style="color:${toneOf(fundsTotals().gain)}">${signed(fundsTotals().gain)}</b></div>` : ""}
       <div><span>On me doit</span><b style="color:var(--good)">${money(owed + toCash)}</b></div><div><span>Je dois</span><b style="color:var(--bad)">${money(owe + taxes)}</b></div>
       <div><span>Prêt restant</span><b style="color:var(--bad)">${money(loanRest)}</b></div><div><span>Situation nette</span><b style="color:${netWorth<0?"var(--bad)":"var(--ink)"}">${netWorth<0?"−":""}${money(Math.abs(netWorth))}</b></div></div>
-      <p class="small muted" style="margin:0">Situation nette = banque + épargne + ce qu'on te doit (registre et contrats) − tes dettes, impôts à payer et capital restant du prêt.</p></section>
+      <p class="small muted" style="margin:0">Situation nette = banque + épargne + placements + ce qu'on te doit (registre et contrats) − tes dettes, impôts à payer et capital restant du prêt.</p></section>
     <section class="card"><div class="ch"><h2>À surveiller</h2>${rem.length > 5 ? `<button class="link" data-act="goto" data-v='${esc(JSON.stringify({s:"rappels", all:true}))}'>Tout voir</button>` : ""}</div>${remList(rem.slice(0,5), true)}</section>
     <section class="card"><h2>Solde des 6 derniers mois</h2>${netBars()}</section></div>`;
 };
@@ -1058,7 +1060,7 @@ SCREENS.plus = () => {
     <button class="card" style="border:0;flex-direction:row;align-items:center;text-align:left" data-act="go" data-v="profil">${avatar(s.name||state.email||"Moi", state.photo, 56)}<div style="min-width:0;flex:1"><b style="font-size:16px;display:block">${esc(s.name||"Mon profil")}</b><span class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">${esc(state.email || "Photo, nom, mot de passe")}</span></div>${ic("chev")}</button>
     <div class="tiles"><button class="tile" data-act="chooser"><span class="ico">${ic("swap")}</span><b>Changer de compte</b><span>${esc(SPACE_NAME[state.space])}</span></button><button class="tile" data-act="enter" data-v="dashboard"><span class="ico">${ic("chart")}</span><b>Tableau de bord</b><span>Les 3 comptes</span></button>
     ${state.space!=="lambano" ? tile("banque","bank","Banque & Mobile Money",accs.length?money(totBank):"Ajouter un compte") : ""}${state.space==="perso" ? tile("prets","loan","Prêt bancaire",loans.length?money(rest)+" restants":"Suivre un prêt") : ""}
-    ${state.space==="perso" ? tile("dime","church","Dîme",s.tithePct+" % du bénéfice") : ""}${tile("contacts","users","Contacts",cs.length+" contact"+(cs.length>1?"s":""))}
+    ${state.space==="perso" ? tile("dime","church","Dîme",s.tithePct+" % du bénéfice") : ""}${state.space!=="lambano" ? tile("placements","trend","Placements (FCP)",funds(state.space).length||fundPendList().length?money(fundsTotals(state.space).value)+(fundPendList().length?` · ${fundPendList().length} à valider`:""):"Suivre un fonds") : ""}${tile("contacts","users","Contacts",cs.length+" contact"+(cs.length>1?"s":""))}
     ${state.space==="perso" ? tile("epargne","piggy","Épargne",money(savingTotal())) + tile("registre","book","Registre","Dettes et créances") : ""}${state.space==="pro" ? tile("impots","receipt","Impôts Berekia",taxOpen().length?money(taxOpen().reduce((x,i)=>x+i.rest,0))+" à payer":list("tax").length?"À jour":"À configurer") + tile("contrats","contract","Contrats","Clients et bénéfices") : ""}${tile("ops","swap","Opérations","Tout le mois")}
     ${tile("valider","inbox","À valider",(me&&!state.demo?pendingList().length:0)+" opération"+((me&&!state.demo?pendingList().length:0)>1?"s":"")+" de SMS")}${tile("budgets","target","Budgets","Plafonds du mois")}
     ${tile("bilans","chart","Bilans","Graphiques du mois")}${tile("sync","swap","Synchronisation",me&&!state.demo?(pendingCount()?pendingCount()+" en attente":"À jour"):"Mode découverte")}</div></div>`;
@@ -1181,6 +1183,297 @@ SCREENS.loan = (scr) => {
     ${li.rows.map(r=>`<tr class="${r.i<=li.k?"paid":""}"><td>${r.i<=li.k?"✓ ":""}${r.i}</td><td>${esc(dateTxt(r.date,{day:"2-digit",month:"2-digit",year:"2-digit"}))}</td><td>${fmt(r.pay)}</td><td>${fmt(r.int)}</td><td>${fmt(r.pr)}</td><td>${fmt(r.bal)}</td></tr>`).join("")}</tbody></table></div>
     <p class="small muted" style="margin:0">Calcul à taux fixe. Si ta banque t'a donné une mensualité différente, saisis-la dans « Modifier ».</p></section></div>`;
 };
+
+/* --- Placements : fonds communs de placement (FCP) --- */
+const FOP_L = {sous:"Souscription", rachat:"Rachat", div:"Dividende"}, FOP_OK = {sous:"Souscription enregistrée", rachat:"Rachat enregistré", div:"Dividende enregistré"};
+const FCP_CATS = ["placement", "rachat_fcp"];
+/** Nombre écrit à la française (« 1 234,56 », « 10.523,4 ») ou à l'anglaise (« 1,234.56 »). */
+function numFR(x){
+  let t = String(x ?? "").replace(/[\s  ]/g, "");
+  if (!t) return 0;
+  if (t.includes(",") && t.includes(".")) t = t.lastIndexOf(",") > t.lastIndexOf(".") ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
+  else if (t.includes(",")) t = /^\d{1,3}(,\d{3}){2,}$/.test(t) ? t.replace(/,/g, "") : t.replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+  const n = parseFloat(t); return isFinite(n) ? n : 0;
+}
+const fmtDec = (n, d = 2) => (Number(n) || 0).toLocaleString("fr-FR", {minimumFractionDigits: 0, maximumFractionDigits: d}).replace(/ /g, " ");
+const funds = sp => list("fund", f => !sp || (f.space || "perso") === sp);
+/** Taux de rendement interne annuel (flux datés), ou null. */
+function xirr(flows){
+  if (flows.length < 2 || !flows.some(f => f.v < 0) || !flows.some(f => f.v > 0)) return null;
+  const t0 = Date.parse(flows[0].d), npv = r => flows.reduce((s, f) => s + f.v / Math.pow(1 + r, (Date.parse(f.d) - t0) / 31557600000), 0);
+  let lo = -0.99, hi = 10; if (npv(lo) * npv(hi) > 0) return null;
+  for (let i = 0; i < 100; i++) { const mid = (lo + hi) / 2; if (npv(lo) * npv(mid) <= 0) hi = mid; else lo = mid; }
+  return (lo + hi) / 2;
+}
+function fundInfo(f){
+  const ops = list("fundop", o => o.fundId === f.id).sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || 0) - (b.createdAt || 0));
+  let units = 0, cost = 0, paid = 0, received = 0, fees = 0, divs = 0;
+  const pts = new Map(); if (f.vl && f.vlDate) pts.set(f.vlDate, f.vl);
+  list("fundvl", x => x.fundId === f.id).forEach(x => pts.set(x.date, x.vl));
+  for (const o of ops) {
+    if (o.vl) pts.set(o.date, pts.get(o.date) || o.vl);
+    if (o.type === "sous") { units += o.units || 0; cost += o.gross || 0; paid += o.gross || 0; fees += o.fees || 0; }
+    else if (o.type === "rachat") { const k = units > 0 ? Math.min(1, (o.units || 0) / units) : 0; cost -= cost * k; units -= o.units || 0; received += o.net || 0; fees += o.fees || 0; }
+    else if (o.type === "div") { received += o.net || 0; divs += o.net || 0; }
+  }
+  units = Math.max(0, Math.round(units * 1e4) / 1e4);
+  const hist = [...pts].map(([date, vl]) => ({date, vl})).sort((a, b) => a.date.localeCompare(b.date));
+  const last = hist[hist.length - 1] || {date: "", vl: 0};
+  const value = units * last.vl, gainLatent = value - cost, gainTotal = value + received - paid;
+  const flows = ops.filter(o => o.type === "sous").map(o => ({d: o.date, v: -(o.gross || 0)})).concat(ops.filter(o => o.type !== "sous").map(o => ({d: o.date, v: o.net || 0})));
+  if (value > 0) flows.push({d: TODAY, v: value});
+  flows.sort((a, b) => a.d.localeCompare(b.d));
+  const span = flows.length ? (Date.parse(TODAY) - Date.parse(flows[0].d)) / 864e5 : 0;
+  return {ops, units, cost, paid, received, fees, divs, hist, vl: last.vl, vlDate: last.date, value, gainLatent, gainTotal,
+    perf: paid ? gainTotal / paid : 0, pru: units ? cost / units : 0, irr: span >= 90 ? xirr(flows) : null, stale: last.date && (Date.parse(TODAY) - Date.parse(last.date)) / 864e5 > 35};
+}
+const signed = (n, unit = " F") => `${n < 0 ? "−" : n > 0 ? "+" : ""}${fmt(Math.abs(Math.round(n)))}${unit}`;
+const pctTxt = n => `${n < 0 ? "−" : n > 0 ? "+" : ""}${fmtDec(Math.abs(n * 100), 2)} %`;
+const toneOf = n => n < 0 ? "var(--bad)" : n > 0 ? "var(--good)" : "var(--ink)";
+function vlChart(hist){
+  if (hist.length < 2) return `<p class="small muted" style="margin:0">La courbe apparaîtra dès qu'il y aura au moins deux valeurs liquidatives (bordereaux, relevés ou mises à jour).</p>`;
+  const W = 340, H = 140, L = 8, R = 8, T = 18, B = 22, xs = hist.map(h => Date.parse(h.date)), x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const lo = Math.min(...hist.map(h => h.vl)), hi = Math.max(...hist.map(h => h.vl)), pad = (hi - lo) * 0.12 || hi * 0.02 || 1;
+  const X = t => L + (t - x0) / ((x1 - x0) || 1) * (W - L - R), Y = v => T + (hi + pad - v) / ((hi - lo) + 2 * pad) * (H - T - B);
+  const d = hist.map((h, i) => `${i ? "L" : "M"}${X(xs[i]).toFixed(1)},${Y(h.vl).toFixed(1)}`).join("");
+  const up = hist[hist.length - 1].vl >= hist[0].vl, col = up ? "var(--good)" : "var(--bad)";
+  const lab = (i, anchor) => `<text x="${X(xs[i]).toFixed(1)}" y="${H - 6}" text-anchor="${anchor}">${esc(dateTxt(hist[i].date, {day: "numeric", month: "short", year: "2-digit"}))}</text>`;
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution de la valeur liquidative">
+    <path d="${d}L${X(x1).toFixed(1)},${H - B}L${X(x0).toFixed(1)},${H - B}Z" fill="${col}" opacity=".08"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+    ${hist.map((h, i) => `<circle cx="${X(xs[i]).toFixed(1)}" cy="${Y(h.vl).toFixed(1)}" r="2.6" fill="${col}"/>`).join("")}
+    <text x="${L}" y="12">${fmtDec(hi, 2)}</text><text x="${W - R}" y="12" text-anchor="end" style="fill:${col};font-weight:800">${fmtDec(hist[hist.length - 1].vl, 2)}</text>
+    ${lab(0, "start")}${lab(hist.length - 1, "end")}</svg></div>`;
+}
+function fundsTotals(sp){
+  return funds(sp).map(f => fundInfo(f)).reduce((a, i) => ({value: a.value + i.value, paid: a.paid + i.paid, received: a.received + i.received, gain: a.gain + i.gainTotal, latent: a.latent + i.gainLatent}), {value: 0, paid: 0, received: 0, gain: 0, latent: 0});
+}
+const fundPendList = () => list("fundpend").sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+SCREENS.placements = () => {
+  const sp = state.space === "pro" ? "pro" : "perso", fs = funds(sp), t = fundsTotals(sp), pend = fundPendList();
+  const opsIdx = new Set(list("fundop").map(o => o.srcKey).filter(Boolean));
+  return subHero("Placements", fs.length ? `Valeur actuelle <b class="num">${money(t.value)}</b> · gain <b class="num" style="color:#fff">${signed(t.gain)}</b>` : "Suis tes fonds communs de placement (FCP)") + `<div class="panel">${sampleBanner()}
+    <div class="btns"><button class="btn" data-act="fundScan">${ic("scan")}Charger un bordereau</button><button class="btn soft" data-act="fundOp" data-id="new">${ic("plus")}Opération</button></div>
+    ${pend.length ? `<section class="card"><div class="ch"><h2>Bordereaux à valider</h2><span class="pill info">${pend.length}</span></div>
+      <p class="small muted" style="margin:0">Lu sur tes captures : vérifie et complète avant d'enregistrer. Rien n'est compté avant ta validation.</p>
+      ${pend.map(p => { const fm = matchFund(p.fundName); return `<div style="display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--line)">
+        <div class="ch"><b>${esc(p.kind2 === "releve" ? "Relevé / situation" : FOP_L[p.type] || "Opération")} · ${esc(fm ? fm.name : p.fundName || "fonds à préciser")}</b><span class="small muted">${p.date ? esc(dateTxt(p.date, {day: "numeric", month: "short", year: "numeric"})) : ""}</span></div>
+        <span class="small muted num">${[p.gross && `montant ${money(p.gross)}`, p.fees && `frais ${money(p.fees)}`, p.net && `net ${money(p.net)}`, p.vl && `VL ${fmtDec(p.vl)}`, p.units && `${fmtDec(p.units, 4)} parts`, p.ref && `réf. ${esc(p.ref)}`].filter(Boolean).join(" · ") || "Peu d'informations lues : tu compléteras à la main."}</span>
+        ${opsIdx.has(p.srcKey) ? `<span class="pill warn" style="align-self:flex-start">Déjà enregistré ?</span>` : ""}${!fm && p.fundName ? `<span class="small" style="color:var(--brand)">Nouveau fonds : « ${esc(p.fundName)} » sera créé.</span>` : ""}
+        <div class="btns"><button class="btn" data-act="fundPendOk" data-id="${esc(p.id)}">${ic("check")}Vérifier et valider</button><button class="btn ghost" data-act="fundPendDrop" data-id="${esc(p.id)}">Ignorer</button></div>
+        <details><summary class="small muted" style="cursor:pointer">Texte lu</summary><p class="small muted" style="margin:6px 0 0;white-space:pre-wrap">${esc(p.raw)}</p></details></div>`; }).join("")}</section>` : ""}
+    ${fs.length ? `<section class="card"><div class="kv num"><div><span>Total versé</span><b>${money(t.paid)}</b></div><div><span>Déjà récupéré</span><b>${money(t.received)}</b></div>
+      <div><span>Valeur actuelle</span><b style="color:var(--brand)">${money(t.value)}</b></div><div><span>Gain total</span><b style="color:${toneOf(t.gain)}">${signed(t.gain)}</b></div></div></section>` : ""}
+    ${fs.map(f => { const i = fundInfo(f); return `<button class="card" style="border:0;text-align:left" data-act="go" data-v="fund" data-id="${esc(f.id)}">
+      <div class="ch"><div style="min-width:0"><b style="font-size:15.5px;display:block">${esc(f.name)}</b><span class="small muted">${esc(f.manager || "Fonds commun de placement")}</span></div><span class="pill ${i.gainTotal < 0 ? "bad" : "ok"}">${i.paid ? pctTxt(i.perf) : "—"}</span></div>
+      <div class="kv num"><div><span>Valeur</span><b>${money(i.value)}</b></div><div><span>Parts · VL</span><b>${fmtDec(i.units, 4)} · ${fmtDec(i.vl)}</b></div></div>
+      ${i.stale ? `<span class="small" style="color:var(--warn)">${ic("bell")} VL du ${esc(dateTxt(i.vlDate, {day: "numeric", month: "short"}))} : mets-la à jour</span>` : ""}</button>`; }).join("") || `<section class="card"><p class="empty">Aucun fonds suivi pour l'instant.</p>
+      <p class="small muted" style="margin:0">Charge la photo ou la capture d'un bordereau de souscription, d'un avis d'opéré ou d'un relevé : l'appli lit le fonds, la date, le montant, les frais, la valeur liquidative et le nombre de parts.</p></section>`}
+    <button class="btn ghost wide" data-act="fund" data-id="new">${ic("plus")}Ajouter un fonds à la main</button></div>`;
+};
+SCREENS.fund = (scr) => {
+  const f = get(scr.id); if (!f) { state.stack.pop(); return SCREENS[top().s](top()); }
+  const i = fundInfo(f);
+  return subHero(f.name, `${esc(f.manager || "Fonds commun de placement")}${f.accountNo ? " · compte " + esc(f.accountNo) : ""}`, {right: `<button class="iconbtn" data-act="fund" data-id="${esc(f.id)}" aria-label="Modifier">${ic("edit")}</button>`,
+    extra: `<div><p>Valeur actuelle</p><div class="bal num">${fmt(Math.round(i.value))}<small>F CFA</small></div><div class="ballbl num">${signed(i.gainTotal)} · ${i.paid ? pctTxt(i.perf) : "—"} depuis le début</div></div>`}) + `<div class="panel">
+    <div class="btns"><button class="btn" data-act="fundOp" data-id="new" data-v="sous">${ic("down")}Souscrire</button><button class="btn soft" data-act="fundOp" data-id="new" data-v="rachat">${ic("up")}Racheter</button></div>
+    <section class="card"><div class="kv num"><div><span>Parts détenues</span><b>${fmtDec(i.units, 4)}</b></div><div><span>Valeur liquidative</span><b>${fmtDec(i.vl)}${i.vlDate ? `<span class="small muted" style="display:block;font-weight:500">au ${esc(dateTxt(i.vlDate, {day: "numeric", month: "short", year: "numeric"}))}</span>` : ""}</b></div>
+      <div><span>Prix de revient / part</span><b>${fmtDec(i.pru)}</b></div><div><span>Plus-value latente</span><b style="color:${toneOf(i.gainLatent)}">${signed(i.gainLatent)}</b></div>
+      <div><span>Total versé</span><b>${money(i.paid)}</b></div><div><span>Récupéré (rachats, dividendes)</span><b>${money(i.received)}</b></div>
+      <div><span>Frais payés</span><b>${money(i.fees)}</b></div><div><span>Rendement annuel</span><b style="color:${toneOf(i.irr || 0)}">${i.irr === null ? "après 3 mois" : pctTxt(i.irr)}</b></div></div>
+      ${i.stale ? `<div class="alert"><span class="ico" style="background:var(--warn-soft);color:var(--warn)">${ic("bell")}</span><span><b>Valeur liquidative ancienne</b><span>La dernière date du ${esc(dateTxt(i.vlDate, {day: "numeric", month: "long"}))}. Mets-la à jour avec la VL publiée par la société de gestion ou un relevé.</span></span></div>` : ""}
+      <div class="btns"><button class="btn ghost" data-act="fundVl" data-id="${esc(f.id)}">${ic("swap")}Mettre à jour la VL</button><button class="btn ghost" data-act="fundOp" data-id="new" data-v="div">${ic("piggy")}Dividende</button></div></section>
+    <section class="card"><h2>Valeur liquidative</h2>${vlChart(i.hist)}</section>
+    <section class="card"><h2>Opérations</h2>${i.ops.length ? `<div class="list">${i.ops.slice().reverse().map(o => `<button class="row" data-act="fundOp" data-id="${esc(o.id)}">
+      <span class="ico" style="color:${o.type === "sous" ? "var(--brand)" : "var(--good)"}">${ic(o.type === "sous" ? "down" : o.type === "rachat" ? "up" : "piggy")}</span>
+      <span class="t"><b>${FOP_L[o.type]}${o.ref ? ` · réf. ${esc(o.ref)}` : ""}</b><span class="num">${esc(dateTxt(o.date))}${o.units ? ` · ${fmtDec(o.units, 4)} parts` : ""}${o.vl ? ` à ${fmtDec(o.vl)}` : ""}${o.fees ? ` · frais ${fmt(o.fees)}` : ""}</span></span>
+      <span class="a num"><span style="font-size:14.5px;font-weight:700;color:${o.type === "sous" ? "var(--ink)" : "var(--good)"}">${o.type === "sous" ? "−" : "+"} ${money(o.type === "sous" ? o.gross : o.net)}</span></span></button>`).join("")}</div>` : `<p class="empty">Aucune opération.</p>`}
+      <p class="small muted" style="margin:0">Valeur = parts × dernière VL connue. Gain total = valeur + ce que tu as récupéré − tout ce que tu as versé (frais compris).</p></section></div>`;
+};
+function matchFund(name){
+  if (!name) return null; const n = normTxt(name).replace(/\b(fcp|fonds|commun|de|placement)\b/g, " ").replace(/\s+/g, " ").trim(); if (n.length < 3) return null;
+  return funds().find(f => { const m = normTxt(f.name).replace(/\b(fcp|fonds|commun|de|placement)\b/g, " ").replace(/\s+/g, " ").trim(); return m && (m === n || m.includes(n) || n.includes(m)); }) || null;
+}
+function fundForm(existing){
+  const e = existing || {};
+  form({title: existing ? "Modifier le fonds" : "Nouveau fonds", intro: "Le nom du fonds et de la société de gestion figurent sur ton bulletin de souscription.", fields: [
+    {id: "name", type: "text", label: "Nom du fonds", value: e.name || "", required: true, placeholder: "Ex. : FCP Capital Retraite"},
+    {id: "manager", type: "text", label: "Société de gestion (facultatif)", value: e.manager || "", placeholder: "Ex. : SGI Togo, CGF Gestion…"},
+    {id: "accountNo", type: "text", label: "N° de compte titre (facultatif)", value: e.accountNo || ""},
+    {id: "space", type: "seg", label: "Compte", options: [["perso", "Perso"], ["pro", "Berekia"]], value: e.space || (state.space === "pro" ? "pro" : "perso")},
+    ...(existing ? [] : [{id: "vl", type: "number", label: "Valeur liquidative actuelle (facultatif)", value: "", half: true, placeholder: "0,00"}, {id: "vlDate", type: "date", label: "Au", value: TODAY, half: true}])
+  ], danger: existing && realOnly(existing.id) ? {label: "Supprimer ce fonds et ses opérations", onClick: async () => {
+      for (const o of list("fundop", o => o.fundId === existing.id)) { if (o.txId && get(o.txId)) await store.remove(o.txId); }
+      for (const x of [...state.docs].filter(([, d]) => (d.kind === "fundop" || d.kind === "fundvl") && d.fundId === existing.id)) await store.remove(x[0]);
+      await store.remove(existing.id); state.stack = [{s: "home"}, {s: "placements"}]; render(); toast("Fonds supprimé"); }} : null,
+  onSubmit: async v => {
+    const id = existing ? existing.id : newId("fund"), {id: _, ...keep} = e;
+    const doc = {...keep, kind: "fund", name: v.name.trim(), manager: v.manager.trim(), accountNo: v.accountNo.trim(), space: v.space};
+    if (!existing && numFR(v.vl) > 0) Object.assign(doc, {vl: numFR(v.vl), vlDate: v.vlDate || TODAY});
+    if (await store.save(id, doc)) { toast("Fonds enregistré"); if (!existing) go({s: "fund", id}); }
+  }});
+}
+function fundVlForm(f, preset = {}){
+  const i = fundInfo(f);
+  form({title: "Valeur liquidative", intro: `${esc(f.name)} · dernière VL ${fmtDec(i.vl)}${i.vlDate ? " au " + esc(dateTxt(i.vlDate, {day: "numeric", month: "long"})) : ""}.${preset.units ? ` Le relevé indique <b>${fmtDec(preset.units, 4)} parts</b> ; l'appli en compte <b>${fmtDec(i.units, 4)}</b>${Math.abs(preset.units - i.units) > 0.001 ? " : une opération manque peut-être." : "."}` : ""}`, fields: [
+    {id: "vl", type: "number", label: "Valeur liquidative (F CFA par part)", value: preset.vl ? String(preset.vl).replace(".", ",") : "", required: true, placeholder: "0,00", half: true},
+    {id: "date", type: "date", label: "Date", value: preset.date || TODAY, half: true}
+  ], onSubmit: async v => {
+    const vl = numFR(v.vl); if (!(vl > 0)) { toast("Indique une valeur liquidative."); return false; }
+    if (await store.save(newId("fvl"), {kind: "fundvl", fundId: f.id, date: v.date || TODAY, vl, ...(preset.srcKey ? {srcKey: preset.srcKey} : {})})) {
+      if (preset.pendId) await store.remove(preset.pendId);
+      toast(`VL enregistrée · valeur ${money(i.units * vl)}`); }
+  }});
+}
+function fundOpForm(existing, preset = {}){
+  const e = existing || {}, sp = state.space === "pro" ? "pro" : "perso";
+  const fm = preset.fundName ? matchFund(preset.fundName) : null;
+  const accs = list("account");
+  const oldTx = e.txId ? get(e.txId) : null;
+  const payDefault = existing ? (oldTx ? (oldTx.accountId || "cash") : "none") : (accs.find(a => a.type !== "mm") || {}).id || "cash";
+  form({title: existing ? "Modifier l'opération" : preset.pendId ? "Vérifier le bordereau" : "Opération sur un fonds",
+    intro: preset.pendId ? "Vérifie chaque valeur lue sur la capture avant d'enregistrer." : "", fields: [
+    {id: "fundId", type: "select", label: "Fonds", value: e.fundId || (fm && fm.id) || (preset.fundName ? "__new" : state.stack.slice().reverse().find(s => s.s === "fund")?.id) || "",
+      options: [...funds().map(f => [f.id, f.name]), ["__new", preset.fundName && !fm ? `+ Nouveau fonds : ${preset.fundName}` : "+ Nouveau fonds…"]]},
+    {id: "newName", type: "text", label: "Nom du nouveau fonds", value: preset.fundName || "", show: v => v.fundId === "__new"},
+    {id: "newManager", type: "text", label: "Société de gestion (facultatif)", value: preset.manager || "", show: v => v.fundId === "__new"},
+    {id: "type", type: "seg", options: [["sous", "Souscription"], ["rachat", "Rachat"], ["div", "Dividende"]], value: e.type || preset.type || "sous"},
+    {id: "date", type: "date", label: "Date de l'opération (date de valeur)", value: e.date || preset.date || TODAY, required: true},
+    {id: "gross", type: "amount", label: "Montant", value: e.gross ?? preset.gross ?? "", required: true, msg: "Indique le montant."},
+    {id: "fees", type: "amount", label: "Frais / commissions", value: e.fees ?? preset.fees ?? "", half: true, show: v => v.type !== "div"},
+    {id: "vl", type: "number", label: "Valeur liquidative", value: (e.vl ?? preset.vl) ? String(e.vl ?? preset.vl).replace(".", ",") : "", half: true, placeholder: "0,00", show: v => v.type !== "div"},
+    {id: "units", type: "number", label: "Nombre de parts (calculé si vide)", value: (e.units ?? preset.units) ? String(e.units ?? preset.units).replace(".", ",") : "", placeholder: "0,0000", show: v => v.type !== "div"},
+    {id: "ref", type: "text", label: "N° de bordereau / référence (facultatif)", value: e.ref || preset.ref || ""},
+    {id: "pay", type: "select", label: "Argent", value: payDefault, options: v => [
+      ...accs.map(a => [a.id, `${v.type === "sous" ? "Payé depuis" : "Reçu sur"} ${accName(a)}`]), ["cash", v.type === "sous" ? "Payé en espèces" : "Reçu en espèces"],
+      ["none", "Ne pas créer d'opération (déjà enregistrée, ex. capture SMS)"]]}
+  ], submit: existing ? "Enregistrer" : "Valider",
+  danger: existing && realOnly(existing.id) ? {label: "Supprimer l'opération", onClick: async () => { if (e.txId && get(e.txId)) await store.remove(e.txId); await store.remove(existing.id); toast("Opération supprimée"); }} : null,
+  onSubmit: async v => {
+    let fundId = v.fundId;
+    if (!fundId) { toast("Choisis le fonds."); return false; }
+    if (fundId === "__new" && !v.newName.trim()) { toast("Indique le nom du nouveau fonds."); return false; }
+    const gross = Number(v.gross) || 0, fees = v.type === "div" ? 0 : Number(v.fees) || 0;
+    let vl = v.type === "div" ? 0 : numFR(v.vl), units = v.type === "div" ? 0 : numFR(v.units);
+    const net = gross - fees, base = v.type === "sous" ? net : gross;
+    if (v.type !== "div") {
+      if (!vl && !units) { toast("Indique la valeur liquidative ou le nombre de parts."); return false; }
+      if (!units) units = Math.round(base / vl * 1e4) / 1e4; else if (!vl) vl = Math.round(base / units * 100) / 100;
+    }
+    if (v.type === "rachat" && fundId !== "__new") { const f0 = get(fundId), held = fundInfo(f0).units + (existing && existing.type === "rachat" && existing.fundId === fundId ? existing.units || 0 : 0) - (existing && existing.type === "sous" && existing.fundId === fundId ? existing.units || 0 : 0);
+      if (units > held + 0.0001) { toast(`Tu ne détiens que ${fmtDec(held, 4)} parts de ce fonds.`); return false; } }
+    if (fundId === "__new") { fundId = newId("fund"); if (!(await store.save(fundId, {kind: "fund", name: v.newName.trim(), manager: v.newManager.trim(), space: sp}))) return false; }
+    const f = get(fundId), id = existing ? existing.id : newId("fop");
+    const doc = {kind: "fundop", fundId, type: v.type, date: v.date, gross, fees, net, vl, units, ref: v.ref.trim(), createdAt: e.createdAt || Date.now(),
+      ...(e.srcKey || preset.srcKey ? {srcKey: e.srcKey || preset.srcKey} : {}), ...(e.raw || preset.raw ? {raw: e.raw || preset.raw} : {})};
+    // Opération d'argent liée (compte bancaire, Mobile Money ou espèces).
+    let txId = e.txId && get(e.txId) ? e.txId : "";
+    if (v.pay === "none") { if (txId) await store.remove(txId); txId = ""; }
+    else {
+      const a = v.pay === "cash" ? null : get(v.pay);
+      txId = txId || newId("tx");
+      const t = {kind: "tx", space: f.space || "perso", type: v.type === "sous" ? "out" : "in", cat: v.type === "sous" ? "placement" : "rachat_fcp", amount: v.type === "sous" ? gross : net,
+        date: v.date, method: a ? (isMM(a) ? a.bank : "Banque") : "Espèces", note: `${FOP_L[v.type]} ${f.name}${doc.ref ? " · réf. " + doc.ref : ""}`, fundOpId: id, createdAt: (oldTx && oldTx.createdAt) || Date.now(), ...(a ? {accountId: a.id} : {})};
+      await store.save(txId, t);
+    }
+    if (txId) doc.txId = txId;
+    if (!(await store.save(id, doc))) return false;
+    if (preset.pendId) await store.remove(preset.pendId);
+    const i = fundInfo(f);
+    toast(`${FOP_OK[v.type]} · ${fmtDec(i.units, 4)} parts · valeur ${money(i.value)}`, 4500);
+    if (!existing && top().s !== "fund") go({s: "fund", id: fundId});
+  }});
+}
+/* Lecture des bordereaux, quittances, avis d'opéré et relevés */
+function fundParse(raw){
+  const text = raw.replace(/\r/g, "").replace(/[’`]/g, "'").replace(/[  ]/g, " ");
+  const low = normTxt(text);
+  const NUM = "(\\d{1,3}(?:[ .]\\d{3})+(?:,\\d+)?|\\d+(?:[.,]\\d+)?)";
+  const SKIPDATE = "(?:[^\\d\\n]{0,30}?\\d{1,2}[\\/.-]\\d{1,2}[\\/.-]\\d{2,4})?";
+  const grab = (label, opts = {}) => { const re = new RegExp(label + SKIPDATE + "[^\\d\\n]{0,40}?(?:\\n[^\\d\\n]{0,20})?" + NUM + "(\\s*%)?", "i"); const m = text.match(re);
+    if (!m) return opts.pct ? {} : 0; return opts.pct ? {v: numFR(m[1]), pct: !!m[2]} : (m[2] ? 0 : numFR(m[1])); };
+  let type = "", kind2 = "op";
+  if (/\brachat|remboursement de parts|cession de parts/.test(low)) type = "rachat";
+  else if (/dividende|coupon|distribution|revenus? distribu/.test(low)) type = "div";
+  else if (/souscription|versement|achat de parts|apport/.test(low)) type = "sous";
+  if (!type || (/relev[e]|situation|valorisation|attestation de (?:detention|parts)|portefeuille/.test(low) && !/bulletin|bordereau|avis d'?op/.test(low))) { if (!type || !/montant (?:brut|souscrit|verse|net)/.test(low)) kind2 = "releve"; }
+  const cut = x => x.split(/\s{2,}|\b(?:date|n°|no|montant|valeur|code|isin|agr[ée]ment|g[ée]r[ée]|souscripteur|compte)\b/i)[0].trim().replace(/[.,;:\-]+$/, "").trim();
+  const n1 = text.match(/\bFCP[ \t]+([A-ZÀ-Ý0-9][^\n]{2,45})/), n2 = text.match(/(?:\bfonds(?:[ \t]+commun[ \t]+de[ \t]+placement)?|\bOPCVM)[ \t]*[:\-][ \t]*([^\n]{3,50})/i);
+  let fundName = n1 ? "FCP " + cut(n1[1]) : n2 ? cut(n2[1]) : "";
+  if (fundName === "FCP") fundName = n2 ? cut(n2[1]) : "";
+  const mgrM = text.match(/(?:soci[ée]t[ée][ \t]+de[ \t]+gestion|gestionnaire|g[ée]r[ée][ \t]+par)[ \t]*[:\-][ \t]*([A-ZÀ-Ý][^\n]{2,50})/i)
+    || text.match(/^[ \t]*([A-ZÀ-Ý][^\n]{1,40}?)[ \t]*[-–|][ \t]*soci[ée]t[ée][ \t]+de[ \t]+gestion/im)
+    || text.match(/\b((?:SGI|SGO)[ \t]+[A-ZÀ-Ý][A-Za-zÀ-ÿ&' ]{1,30})/);
+  const manager = mgrM ? mgrM[1].split(/\s{2,}|\b(?:date|n°|tel|t[ée]l|bp|soci[ée]t[ée])\b/i)[0].trim().replace(/[.,;:\-–|]+$/, "").trim() : "";
+  const vl = grab("(?:valeur\\s+liquidative|\\bV\\.?\\s?L\\.?\\b|prix\\s+(?:de\\s+(?:la\\s+)?part|unitaire)|cours\\s+de\\s+la\\s+part)");
+  let units = grab("(?:nombre\\s+de\\s+parts(?:\\s+(?:souscrites|rachet[ée]es|acquises|c[ée]d[ée]es|d[ée]tenues))?|nbre?\\.?\\s+(?:de\\s+)?parts|parts\\s+(?:souscrites|rachet[ée]es|acquises|c[ée]d[ée]es|d[ée]tenues)|quantit[ée])");
+  if (!units) units = grab("(?:solde\\s+(?:en\\s+)?parts|total\\s+(?:des\\s+)?parts)");
+  let gross = Math.round(grab("(?:montant\\s+(?:brut|souscrit|vers[ée]|total|de\\s+la\\s+souscription|du\\s+rachat|de\\s+l'op[ée]ration|investi|du\\s+dividende)|somme\\s+vers[ée]e|dividende\\s+(?:brut|net)?)"));
+  let net = Math.round(grab("(?:montant\\s+net|net\\s+(?:investi|[àa]\\s+(?:payer|recevoir|verser)|pay[ée]|re[çc]u|du\\s+rachat|[àa]\\s+investir))"));
+  const fr = grab("(?:frais(?:\\s+de\\s+(?:souscription|rachat|gestion|transaction))?|commissions?(?:\\s+de\\s+(?:souscription|rachat))?|droits?\\s+d'(?:entr[ée]e|sortie))", {pct: true});
+  let fees = fr.v ? (fr.pct ? 0 : Math.round(fr.v)) : 0, feePct = fr.pct ? fr.v : 0;
+  if (!gross) gross = Math.round(grab("(?:montant)"));
+  if (!gross && net && fees) gross = net + fees;
+  if (feePct && gross && !fees) fees = Math.round(gross * feePct / 100);
+  if (gross && net && !fees && gross > net) fees = gross - net;
+  if (!net && gross) net = gross - fees;
+  const value = Math.round(grab("(?:valorisation|valeur\\s+(?:du\\s+portefeuille|totale|de\\s+march[ée]|actuelle)|encours|montant\\s+valoris[ée])"));
+  const dm = text.match(/date\s*(?:de\s+valeur|d'op[ée]ration|de\s+(?:la\s+)?souscription|du\s+rachat|d'ex[ée]cution|de\s+r[èe]glement)?\s*[:\-]?\s*(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{1,2}\s+[a-zéû]+\.?\s+\d{4})/i);
+  const date = (dm && mmDate(dm[1])) || mmDate(text) || "";
+  const rm = text.match(/(?:bordereau|quittance|re[çc]u|ordre|avis|bulletin|r[ée]f[ée]rence|r[ée]f\.?|transaction)\s*(?:de\s+\w+\s+)?(?:n[°o]\.?|num[ée]ro)\s*[:.]?\s*([A-Z0-9][A-Z0-9\/\-]{3,})/i) || text.match(/\b(?:r[ée]f(?:[ée]rence)?)\s*[:.]\s*([A-Z0-9][A-Z0-9\/\-]{3,})/i);
+  const ref = rm ? rm[1] : "";
+  const r = {type: type || (kind2 === "releve" ? "" : "sous"), kind2, fundName, manager, vl, units, gross, fees, net, value, date, ref, raw: raw.trim().slice(0, 1500)};
+  if (kind2 === "releve" && !vl && value && units) r.vl = Math.round(value / units * 100) / 100;
+  r.found = !!(vl || units || gross || net || value);
+  r.srcKey = ref ? "fcp:" + normTxt(ref) : ["fcp", r.kind2, r.type, gross || net || value, date, units].join("|");
+  return r;
+}
+async function addFundPending(texts){
+  const have = new Set([...list("fundop").map(o => o.srcKey), ...list("fundvl").map(o => o.srcKey), ...fundPendList().map(p => p.srcKey), ...(settings().ignoredKeys || [])].filter(Boolean));
+  const out = []; let prev = null;
+  for (const t of texts) {
+    const r = fundParse(t);
+    if (!r.found && prev) { const m = fundParse(prev.raw + "\n" + t); Object.assign(prev, m); continue; } // page suivante du même document
+    if (!r.found && !r.fundName) continue;
+    out.push(r); prev = r;
+  }
+  const fresh = out.filter(r => !have.has(r.srcKey) && (have.add(r.srcKey), true));
+  if (fresh.length) await store.saveMany(fresh.map(r => [newId("fpend"), {kind: "fundpend", ...r, createdAt: Date.now()}]));
+  return {read: out.length, added: fresh.length};
+}
+function fundScanSheet(){
+  if (demoBlock()) return;
+  openSheet(`<h3>Charger un bordereau</h3><p class="small muted" style="margin:0">Photo ou capture d'écran d'un bulletin de souscription, d'une quittance, d'un avis d'opéré (rachat, dividende) ou d'un relevé de parts. Une capture par document, plusieurs à la fois si tu veux. Pour un PDF, fais une capture de chaque page.</p>
+    <label class="btn wide" style="cursor:pointer">${ic("scan")}Choisir les photos ou captures<input id="fsFiles" type="file" accept="image/*" multiple hidden></label>
+    <p class="small muted" id="fsProg" style="margin:0" hidden></p>
+    <div class="field"><label for="fsText">Ou colle le texte du document (courriel, PDF…)</label><textarea id="fsText" rows="4" style="border:1px solid var(--line);background:var(--bg);border-radius:13px;padding:12px;font-size:16px;width:100%;resize:vertical"></textarea></div>
+    <button class="btn soft wide" id="fsGo">Lire le texte collé</button>`, sh => {
+    const finish = r => { closeSheet();
+      if (!r.read) return toast("Aucune information de placement reconnue. Essaie une photo plus nette, bien à plat et éclairée.", 5000);
+      toast(`${r.read} document${r.read > 1 ? "s" : ""} lu${r.read > 1 ? "s" : ""}` + (r.added ? ` : ${r.added} à vérifier` : " : déjà chargé" + (r.read > 1 ? "s" : "")), 4500);
+      if (top().s !== "placements") state.stack = [{s: "home"}, {s: "placements"}]; render(); };
+    sh.querySelector("#fsGo").addEventListener("click", async () => { const t = sh.querySelector("#fsText").value; if (!t.trim()) return toast("Colle d'abord le texte."); finish(await addFundPending([t])); });
+    sh.querySelector("#fsFiles").addEventListener("change", async e => {
+      const files = [...e.target.files]; if (!files.length) return;
+      const pr = sh.querySelector("#fsProg"); pr.hidden = false; const say = t => { pr.textContent = t; };
+      try {
+        say(ocrWorker ? "Lecture…" : "Préparation du module de lecture (4 Mo la première fois, ensuite hors ligne)…");
+        let idx = 0; const w = await getOcr(pc => say(`Lecture du document ${idx}/${files.length}… ${pc} %`));
+        const texts = [];
+        for (const f of files) { idx++; say(`Lecture du document ${idx}/${files.length}…`); const {data} = await w.recognize(await ocrPrep(f)); texts.push(data.text); }
+        finish(await addFundPending(texts));
+      } catch(err){ say(navigator.onLine ? "La lecture a échoué : " + (err && err.message || err) : "Il faut une connexion internet la première fois pour télécharger le module de lecture."); }
+    });
+  });
+}
+function fundPendOk(p){
+  if (p.kind2 === "releve") {
+    const f = matchFund(p.fundName) || (funds().length === 1 ? funds()[0] : null);
+    if (!f) return fundOpForm(null, {...p, pendId: p.id});
+    return fundVlForm(f, {vl: p.vl, date: p.date, units: p.units, srcKey: p.srcKey, pendId: p.id});
+  }
+  fundOpForm(null, {...p, pendId: p.id});
+}
 
 /* --- Dîme --- */
 SCREENS.dime = () => {
@@ -2389,6 +2682,13 @@ document.addEventListener("click", e => {
     account: () => { if (id==="new") accountForm(); else if (realOnly(id)) accountForm(get(id)); else toast("C'est un exemple."); },
     bankmv: () => bankmvForm(v),
     delMv: async () => { if (!realOnly(id)) { toast("C'est un exemple."); return; } if (!el.dataset.armed) { el.dataset.armed = "1"; toast("Appuie encore sur ce mouvement pour le supprimer."); setTimeout(()=>{ delete el.dataset.armed; }, 3000); return; } if (await store.remove(id)) toast("Mouvement supprimé"); },
+    fund: () => { if (id==="new") fundForm(); else if (realOnly(id)) fundForm(get(id)); },
+    fundOp: () => { if (demoBlock()) return; if (id==="new") fundOpForm(null, v ? {type:v} : {}); else fundOpForm(get(id)); },
+    fundVl: () => { const f = get(id); if (f) fundVlForm(f); },
+    fundScan: () => fundScanSheet(),
+    fundPendOk: () => { const p = get(id); if (p) fundPendOk(p); },
+    fundPendDrop: async () => { const p = get(id); if (!p) return; const ks = settings().ignoredKeys || [];
+      await saveSettings({ignoredKeys: [...ks, p.srcKey].slice(-500)}); await store.remove(id); toast("Bordereau ignoré"); },
     loan: () => { if (id==="new") loanForm(); else if (realOnly(id)) loanForm(get(id)); else toast("C'est un exemple."); },
     loanPay: () => { const l = get(id); if (!realOnly(id)) { toast("C'est un exemple. Ajoute ton propre prêt."); return; } const li = loanInfo(l);
       txForm({type:"out", space:"perso", cat:"pret", amount:Math.round(li.monthly), loanId:l.id, method: l.accountId ? "Banque" : "Espèces", accountId:l.accountId||"", date: li.next.date<=TODAY ? li.next.date : TODAY, note:`Échéance ${li.next.i}/${l.months} · ${l.label}`, title:"Payer l'échéance", intro:`${esc(l.bank)} · échéance du ${esc(dateTxt(li.next.date))}`}); },
