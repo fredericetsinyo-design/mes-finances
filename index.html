@@ -272,6 +272,10 @@ nav.tabs .plus span{width:52px;height:52px;border-radius:17px;background:var(--b
 .pick label .avatar{width:36px;height:36px;border-radius:11px;font-size:13px}
 .pick input{width:18px;height:18px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:13px;font-size:14px;z-index:40;max-width:calc(100% - 32px);text-align:center}
+.toast.has-undo{display:flex;align-items:center;gap:14px;text-align:left;width:max-content;padding:8px 8px 8px 16px}
+.toast.has-undo[hidden]{display:none}
+.toast button{border:0;background:rgb(255 255 255 / .16);color:var(--bg);font-weight:800;border-radius:9px;padding:9px 12px;white-space:nowrap;min-height:40px}
+@media (prefers-color-scheme: dark){.toast button{background:rgb(0 0 0 / .12)}}
 .lock{position:fixed;inset:0;z-index:50;background:linear-gradient(160deg,var(--brand),var(--brand-2));color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px}
 .lock .avatar{width:76px;height:76px;border-radius:24px;font-size:26px;border:3px solid rgb(255 255 255 / .6)}
 .pins{display:flex;gap:14px}.pins i{width:14px;height:14px;border-radius:50%;border:2px solid #fff;display:block}.pins i.f{background:#fff}
@@ -476,7 +480,7 @@ function persistAll(){
   if (!ok) toast("La mémoire de l'appli est pleine sur ce téléphone. Synchronise puis libère de l'espace.");
 }
 const refreshPhoto = () => { const ph = state.docs.get("photo"); state.photo = (ph && ph.data) || ""; };
-function loadUser(){ const k = UK(); state.docs = new Map(ls.get(k.data, [])); outbox = ls.get(k.out, {}); meta = ls.get(k.meta, {}); state.email = me.email || ""; refreshPhoto(); }
+function loadUser(){ const k = UK(); state.docs = new Map(ls.get(k.data, [])); outbox = ls.get(k.out, {}); meta = ls.get(k.meta, {}); state.email = me.email || ""; refreshPhoto(); undoLoad(); }
 const ago = ts => { if (!ts) return "jamais"; const m = Math.round((Date.now()-ts)/60000); return m<1 ? "à l'instant" : m<60 ? `il y a ${m} min` : m<1440 ? `il y a ${Math.round(m/60)} h` : "le " + new Date(ts).toLocaleDateString("fr-FR",{day:"numeric",month:"short"}); };
 function syncStatus(){
   const n = pendingCount(), w = n ? ` · ${n} modification${n>1?"s":""} en attente` : "";
@@ -564,25 +568,85 @@ function readable(id, d){
 }
 const demoBlock = () => { if (!state.demo) return false; toast("Mode découverte : crée ton compte pour enregistrer tes données."); return true; };
 const queue = (id, doc) => { outbox[id] = {id, kind:doc.kind, _u:doc._u}; };
+/* ================= Historique des modifications (annuler / revenir en arrière) =================
+   Chaque action de l'utilisateur (ajout, modification, suppression, validation…) forme un groupe de changements
+   avec l'état d'avant de chaque élément. Annuler remet cet état ; l'annulation elle-même peut être annulée. */
+const UNDO_SKIP = new Set(["photo"]);
+let undoLog = [], undoCur = null, undoT = null;
+const undoKey = () => me ? "mf5-undo-" + me.id : "";
+function undoLoad(){ undoLog = []; try { const k = undoKey(); if (k) undoLog = JSON.parse(localStorage.getItem(k) || "[]"); } catch(e){ undoLog = []; } }
+function undoSave(){ const k = undoKey(); if (!k) return;
+  for (let n = 60; n >= 5; n -= 10) { try { localStorage.setItem(k, JSON.stringify(undoLog.slice(0, n))); undoLog = undoLog.slice(0, n); return; } catch(e){} } }
+function undoRecord(id, before, after){
+  if (store.quiet || UNDO_SKIP.has((after || before || {}).kind)) return;
+  if (!undoCur) { undoCur = {id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: Date.now(), ch: []}; undoLog.unshift(undoCur); }
+  const ex = undoCur.ch.find(c => c.id === id);
+  if (ex) ex.after = after; else undoCur.ch.push({id, before: before || null, after: after || null});
+  undoCur.label = undoLabel(undoCur); undoCur.t = Date.now();
+  clearTimeout(undoT); undoT = setTimeout(() => { if (undoCur) { undoCur.ch = undoCur.ch.filter(c => JSON.stringify(c.before) !== JSON.stringify(c.after)); if (!undoCur.ch.length) undoLog.shift(); else undoCur.label = undoLabel(undoCur); } undoCur = null; undoSave(); }, 700);
+}
+const UNDO_KIND = {tx:"Opération", pending:"Opération à valider", fundop:"Opération FCP", fund:"Fonds", fundvl:"Valeur liquidative", fundpend:"Bordereau à valider", debt:"Registre",
+  contract:"Contrat", contact:"Contact", account:"Compte", bankmv:"Mouvement de compte", loan:"Prêt", budget:"Budget", goal:"Objectif d'épargne", saving:"Épargne", tax:"Impôt", settings:"Réglages"};
+const UNDO_RANK = ["tx","fundop","debt","contract","loan","bankmv","fund","fundvl","tax","account","goal","budget","contact","pending","fundpend","saving","settings"];
+function undoWhat(d){ if (!d) return "";
+  if (d.kind === "tx") return `${d.type === "in" ? "+" : "−"} ${money(d.amount)} · ${catName(d.space, d.type, d.cat)}${d.note ? " · " + d.note : ""}`;
+  if (d.kind === "pending") return `${d.type === "in" ? "+" : "−"} ${money(d.amount)} · ${d.op || ""}`;
+  if (d.kind === "fundop") return `${FOP_L[d.type] || ""} ${money(d.type === "sous" ? d.gross : d.net)} · ${(get(d.fundId) || {}).name || ""}`;
+  if (d.kind === "debt") return `${d.label || "Remboursement"} · ${contactName(d.contactId)} · ${money(d.amount)}`;
+  if (d.kind === "saving") return `${money(d.amount)} · ${d.note || ""}`;
+  if (d.kind === "bankmv") return `${money(d.amount)} · ${d.note || ""}`;
+  if (d.kind === "fundvl") return `VL ${fmtDec(d.vl)}`;
+  return d.name || d.title || d.label || d.bank || (d.amount ? money(d.amount) : "");
+}
+function undoLabel(g){
+  const ch = g.ch.slice().sort((a, b) => { const r = c => { const k = UNDO_RANK.indexOf((c.after || c.before || {}).kind); return k < 0 ? 99 : k; }; return r(a) - r(b); });
+  const c = ch[0]; if (!c) return "";
+  const d = c.after || c.before, k = UNDO_KIND[d.kind] || "Élément";
+  if (g.redone) return `Rétablissement : ${g.redone}`;
+  if (g.undoOf) return `Annulation : ${g.undoOf}`;
+  const valid = c.after && c.after.kind === "tx" && g.ch.some(x => x.before && x.before.kind === "pending" && !x.after);
+  const verb = valid ? "Validation" : !c.before ? "Ajout" : !c.after ? "Suppression" : "Modification";
+  return `${verb} · ${k}${undoWhat(d) ? " : " + undoWhat(d) : ""}${g.ch.length > 1 ? ` (+${g.ch.length - 1} lié${g.ch.length > 2 ? "s" : ""})` : ""}`;
+}
+/** Remet l'état d'avant d'un groupe. Si des éléments ont changé depuis, il faut confirmer (force). */
+async function undoGroup(gid, force){
+  const g = undoLog.find(x => x.id === gid); if (!g || g.undone) return false;
+  const changed = g.ch.filter(c => { const cur = state.docs.get(c.id); return c.after ? !cur || cur._u !== c.after._u : !!cur; });
+  if (changed.length && !force) return {conflict: changed.length};
+  clearTimeout(undoT); undoCur = null;
+  const label = g.label;
+  for (const c of g.ch.slice().reverse()) {
+    if (c.before) { const {_u, ...b} = c.before; await store.save(c.id, b); }
+    else await store.remove(c.id);
+  }
+  if (undoCur) { if (g.undoOf) undoCur.redone = g.undoOf; else undoCur.undoOf = label; undoCur.label = undoLabel(undoCur); }
+  g.undone = true; undoSave(); render();
+  return true;
+}
 const store = {
+  quiet: false,
   async save(id, data){
     if (demoBlock()) return false;
     if (!realOnly(id)) { toast("C'est un exemple. Ajoute tes propres données pour commencer."); return false; }
-    const doc = Object.assign({}, data, {_u: Date.now()});
+    const doc = Object.assign({}, data, {_u: Date.now()}), before = state.docs.get(id);
+    if (before && doc._u <= (before._u || 0)) doc._u = before._u + 1;
+    undoRecord(id, before, doc);
     state.docs.set(id, doc); queue(id, doc);
     persistAll(); render(); scheduleSync(); return true;
   },
-  async saveMany(items){
+  async saveMany(items, opts = {}){
     if (demoBlock()) return false;
     if (items.some(([id]) => !realOnly(id))) { toast("C'est un exemple. Ajoute tes propres données pour commencer."); return false; }
-    const u = Date.now();
-    items.forEach(([id, d]) => { const doc = Object.assign({}, d, {_u:u}); state.docs.set(id, doc); queue(id, doc); });
+    const u = Date.now(), q = store.quiet; if (opts.quiet) store.quiet = true;
+    items.forEach(([id, d]) => { const before = state.docs.get(id), doc = Object.assign({}, d, {_u: before && u <= (before._u || 0) ? before._u + 1 : u}); undoRecord(id, before, doc); state.docs.set(id, doc); queue(id, doc); });
+    store.quiet = q;
     persistAll(); render(); scheduleSync(); return true;
   },
   async remove(id){
     if (demoBlock()) return false;
     if (!realOnly(id)) { toast("C'est un exemple : il disparaîtra dès que tu ajoutes tes données."); return false; }
     const prev = state.docs.get(id); if (!prev) return true;
+    undoRecord(id, prev, null);
     state.docs.delete(id);
     outbox[id] = {id, kind:prev.kind, del:true, _u:Date.now()};
     persistAll(); render(); scheduleSync(); return true;
@@ -705,7 +769,7 @@ async function autoLoanPayments(){
   });
   if (!items.length) return 0;
   items.forEach(([, d]) => { if (!d.accountId) delete d.accountId; });
-  await store.saveMany(items);
+  await store.saveMany(items, {quiet: true});
   return items.length;
 }
 /* Savings */
@@ -1063,8 +1127,28 @@ SCREENS.plus = () => {
     ${state.space==="perso" ? tile("dime","church","Dîme",s.tithePct+" % du bénéfice") : ""}${state.space!=="lambano" ? tile("placements","trend","Placements (FCP)",funds(state.space).length||fundPendList().length?money(fundsTotals(state.space).value)+(fundPendList().length?` · ${fundPendList().length} à valider`:""):"Suivre un fonds") : ""}${tile("contacts","users","Contacts",cs.length+" contact"+(cs.length>1?"s":""))}
     ${state.space==="perso" ? tile("epargne","piggy","Épargne",money(savingTotal())) + tile("registre","book","Registre","Dettes et créances") : ""}${state.space==="pro" ? tile("impots","receipt","Impôts Berekia",taxOpen().length?money(taxOpen().reduce((x,i)=>x+i.rest,0))+" à payer":list("tax").length?"À jour":"À configurer") + tile("contrats","contract","Contrats","Clients et bénéfices") : ""}${tile("ops","swap","Opérations","Tout le mois")}
     ${tile("valider","inbox","À valider",(me&&!state.demo?pendingList().length:0)+" opération"+((me&&!state.demo?pendingList().length:0)>1?"s":"")+" de SMS")}${tile("budgets","target","Budgets","Plafonds du mois")}
-    ${tile("bilans","chart","Bilans","Graphiques du mois")}${tile("sync","swap","Synchronisation",me&&!state.demo?(pendingCount()?pendingCount()+" en attente":"À jour"):"Mode découverte")}</div></div>`;
+    ${tile("bilans","chart","Bilans","Graphiques du mois")}${tile("historique","swap","Historique",undoLog.filter(g=>!g.undone&&g.ch&&g.ch.length).length?"Annuler une action":"Aucune action récente")}${tile("sync","swap","Synchronisation",me&&!state.demo?(pendingCount()?pendingCount()+" en attente":"À jour"):"Mode découverte")}</div></div>`;
 };
+
+function actionSheet(title, body, label, fn){
+  openSheet(`<h3>${esc(title)}</h3><p class="small muted" style="margin:0">${body}</p><button class="btn danger wide" id="asGo">${ic("trash")}${esc(label)}</button><button class="btn ghost wide" id="asNo">Garder</button>`, sh => {
+    sh.querySelector("#asGo").addEventListener("click", async () => { closeSheet(); await fn(); });
+    sh.querySelector("#asNo").addEventListener("click", closeSheet); });
+}
+SCREENS.historique = () => {
+  const gs = undoLog.filter(g => g.ch && g.ch.length).slice(0, 60);
+  const day = t => { const d = new Date(t); return dateTxt(TODAY_OF(d), {weekday:"long", day:"numeric", month:"long"}); };
+  let lastDay = "";
+  return subHero("Historique", "Annule une action : l'appli remet tout comme avant, même une opération supprimée ou validée par erreur.") + `<div class="panel">
+    ${gs.length ? `<section class="card"><div class="list">${gs.map(g => { const d = day(g.t), head = d !== lastDay ? `<p class="small muted" style="margin:10px 0 2px">${esc(d.charAt(0).toUpperCase() + d.slice(1))}</p>` : ""; lastDay = d;
+      const verb = (g.label || "").split(" · ")[0];
+      return head + `<div class="row" style="align-items:center"><span class="ico" style="color:${/Suppression/.test(verb) ? "var(--bad)" : /Annulation/.test(verb) ? "var(--muted)" : "var(--brand)"}">${ic(/Suppression/.test(verb) ? "trash" : /Annulation/.test(verb) ? "swap" : /Modification/.test(verb) ? "edit" : "plus")}</span>
+        <span class="t"><b style="white-space:normal">${esc(g.label)}</b><span>${new Date(g.t).toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit"})}${g.undone ? " · annulée" : ""}</span></span>
+        <span class="a">${g.undone ? `<span class="pill">Annulée</span>` : `<button class="btn soft" style="padding:8px 12px;min-height:40px" data-act="undo" data-id="${esc(g.id)}">${g.undoOf ? "Rétablir" : "Annuler"}</button>`}</span></div>`; }).join("")}</div></section>
+      <p class="small muted" style="margin:0 4px">L'historique garde tes dernières actions faites sur ce téléphone. Les échéances de prêt enregistrées automatiquement n'y figurent pas.</p>`
+    : `<section class="card"><p class="empty">Aucune action récente.</p><p class="small muted" style="margin:0">Après chaque ajout, modification ou suppression, un bouton « Annuler » apparaît quelques secondes en bas de l'écran. Tout est aussi gardé ici.</p></section>`}</div>`;
+};
+const TODAY_OF = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 
 /* --- Budgets / Épargne / Bilans --- */
 const STATUS = {ok:"Dans le budget", warn:"Attention", bad:"Dépassé"};
@@ -1098,7 +1182,7 @@ SCREENS.epargne = () => {
     <section class="card"><h2>Historique</h2>${mv.length ? `<div class="list">${mv.slice(0,40).map(m => `<button class="row" data-act="delSaving" data-id="${esc(m.id)}"><span class="ico" style="color:${m.type==="withdraw"?"var(--bad)":"var(--gold)"}">${ic(m.type==="withdraw"?"up":m.type==="auto"?"swap":"piggy")}</span>
       <span class="t"><b>${esc(m.note || typeL[m.type])}</b><span>${typeL[m.type]} · ${esc(dateTxt(m.date))}${m.goalId?" · "+esc((get(m.goalId)||{}).name||""):""}</span></span>
       <span class="a num"><span style="font-size:14.5px;font-weight:700;color:${m.type==="withdraw"?"var(--bad)":"var(--gold)"}">${m.type==="withdraw"?"−":"+"} ${money(m.amount)}</span></span></button>`).join("")}</div>` : `<p class="empty">Aucun mouvement d'épargne.</p>`}
-      <p class="small muted" style="margin:0">Touche deux fois une ligne pour la supprimer.</p></section></div>`;
+      <p class="small muted" style="margin:0">Touche une ligne pour la supprimer.</p></section></div>`;
 };
 SCREENS.bilans = () => {
   const mtx = txs(t => t.space===state.space && t.date.startsWith(state.month)), spent = {};
@@ -2613,7 +2697,12 @@ function authView(view, msg, extra){
 }
 
 let toastT;
-function toast(msg, ms = 3000){ let t = $(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role","status"); document.body.appendChild(t); } t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(()=>{ t.hidden = true; }, ms); }
+function toast(msg, ms = 3000){ let t = $(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role","status"); document.body.appendChild(t);
+    t.addEventListener("click", async e => { const b = e.target.closest("[data-undo]"); if (!b) return; t.hidden = true; const r = await undoGroup(b.dataset.undo);
+      if (r && r.conflict) toast("Ces éléments ont changé depuis : annule depuis Plus › Historique."); else if (r) toast("Annulé"); }); }
+  const g = undoCur && Date.now() - undoCur.t < 1500 && !undoCur.undone ? undoCur : null;
+  t.innerHTML = `<span>${esc(msg)}</span>${g ? `<button type="button" data-undo="${esc(g.id)}">${g.undoOf ? "Rétablir" : "Annuler"}</button>` : ""}`;
+  t.classList.toggle("has-undo", !!g); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(()=>{ t.hidden = true; }, g ? Math.max(ms, 7000) : ms); }
 
 /* ================= Events ================= */
 document.addEventListener("click", e => {
@@ -2630,7 +2719,8 @@ document.addEventListener("click", e => {
     debtFilter: () => { state.debtFilter = v; render(); },
     newTx: () => txForm({type:v, cat:id||""}),
     saveNow: () => { if (v==="withdraw") savingForm("withdraw"); else savingForm("manual", id||""); },
-    delSaving: async () => { if (!realOnly(id)) { toast("C'est un exemple."); return; } if (!el.dataset.armed) { el.dataset.armed = "1"; toast("Touche encore la ligne pour la supprimer."); setTimeout(()=>{ delete el.dataset.armed; }, 3000); return; } if (await store.remove(id)) toast("Mouvement d'épargne supprimé"); },
+    delSaving: () => { if (!realOnly(id)) { toast("C'est un exemple."); return; } const m = get(id); if (!m) return;
+      actionSheet("Mouvement d'épargne", `${esc(m.note || "")} · ${money(m.amount)} · ${esc(dateTxt(m.date))}`, "Supprimer ce mouvement", async () => { if (await store.remove(id)) toast("Mouvement d'épargne supprimé"); }); },
     autoSpace: async () => { const cur = settings().autoSaveSpaces||[]; const next = cur.includes(v) ? cur.filter(x=>x!==v) : [...cur, v]; if (await saveSettings({autoSaveSpaces:next})) toast("Réglage enregistré"); },
     tax: () => { if (id==="new") taxMenu(); else if (realOnly(id)) taxForm(get(id)); else toast("C'est un exemple."); },
     payTax: () => { const t = get(id); if (!realOnly(id)) { toast("C'est un exemple. Ajoute ton propre impôt."); return; } const p = periodsOf(t).find(x=>x.key===v); if (!p) return; const i = taxPeriodInfo(t,p);
@@ -2665,7 +2755,7 @@ document.addEventListener("click", e => {
     newDebt: () => debtForm(null, id),
     editDebt: () => { if (realOnly(id)) debtForm(get(id)); else toast("C'est un exemple."); },
     debtPay: () => { const d = get(id); if (!realOnly(id)) { toast("C'est un exemple. Ajoute ta propre ligne au registre."); return; } debtPayForm(d); },
-    delPayment: async () => { const d = get(id); if (!d || !realOnly(id)) return; if (!el.dataset.armed) { el.dataset.armed="1"; el.textContent="Confirmer"; el.style.color="var(--bad)"; return; } const {id:_, ...body} = d; await store.save(id, {...body, payments:(d.payments||[]).filter(p=>p.id!==v)}); },
+    delPayment: async () => { const d = get(id); if (!d || !realOnly(id)) return; if (!el.dataset.armed) { el.dataset.armed="1"; el.textContent="Confirmer"; el.style.color="var(--bad)"; return; } const {id:_, ...body} = d; if (await store.save(id, {...body, payments:(d.payments||[]).filter(p=>p.id!==v)})) toast("Paiement supprimé"); },
     delDebt: async () => { if (!el.dataset.armed) { el.dataset.armed="1"; el.lastChild.textContent = "Appuie encore pour supprimer"; return; } if (await store.remove(id)) { toast("Ligne supprimée"); back(); } },
     newContract: () => contractForm(),
     editContract: () => { if (realOnly(id)) contractForm(get(id)); else toast("C'est un exemple."); },
@@ -2681,11 +2771,15 @@ document.addEventListener("click", e => {
       if (await store.save(newId("mv"), {kind:"bankmv", accountId:id, type:"adj", amount:g.gap, date:g.date, note:"Ajusté au solde du SMS"})) toast("Solde ajusté au dernier SMS"); },
     account: () => { if (id==="new") accountForm(); else if (realOnly(id)) accountForm(get(id)); else toast("C'est un exemple."); },
     bankmv: () => bankmvForm(v),
-    delMv: async () => { if (!realOnly(id)) { toast("C'est un exemple."); return; } if (!el.dataset.armed) { el.dataset.armed = "1"; toast("Appuie encore sur ce mouvement pour le supprimer."); setTimeout(()=>{ delete el.dataset.armed; }, 3000); return; } if (await store.remove(id)) toast("Mouvement supprimé"); },
+    delMv: () => { if (!realOnly(id)) { toast("C'est un exemple."); return; } const m = get(id); if (!m) return;
+      actionSheet("Mouvement de compte", `${esc(m.note || {dep:"Dépôt",ret:"Retrait",adj:"Ajustement"}[m.type])} · ${money(m.amount)} · ${esc(dateTxt(m.date))}`, "Supprimer ce mouvement", async () => { if (await store.remove(id)) toast("Mouvement supprimé"); }); },
     fund: () => { if (id==="new") fundForm(); else if (realOnly(id)) fundForm(get(id)); },
     fundOp: () => { if (demoBlock()) return; if (id==="new") fundOpForm(null, v ? {type:v} : {}); else fundOpForm(get(id)); },
     fundVl: () => { const f = get(id); if (f) fundVlForm(f); },
     fundScan: () => fundScanSheet(),
+    undo: async () => { const r = await undoGroup(id, el.dataset.armed === "1");
+      if (r && r.conflict) { el.dataset.armed = "1"; el.textContent = "Modifié depuis · confirmer"; el.classList.add("danger"); toast(`${r.conflict} élément${r.conflict>1?"s ont":" a"} changé depuis : appuie encore pour revenir quand même à l'état d'avant.`, 5000); }
+      else if (r) toast("Action annulée"); },
     fundPendOk: () => { const p = get(id); if (p) fundPendOk(p); },
     fundPendDrop: async () => { const p = get(id); if (!p) return; const ks = settings().ignoredKeys || [];
       await saveSettings({ignoredKeys: [...ks, p.srcKey].slice(-500)}); await store.remove(id); toast("Bordereau ignoré"); },
