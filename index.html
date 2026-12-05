@@ -151,6 +151,9 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 .chip[aria-pressed="true"]{background:var(--brand-soft);color:var(--brand);border-color:transparent}
 .grp{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:2px 2px -4px}
 .list{display:flex;flex-direction:column}
+.row.picked{background:var(--brand-soft);border-radius:12px}
+.selbar{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:5;display:flex;gap:8px;align-items:center;background:var(--ink);color:var(--bg);border-radius:16px;padding:8px 8px 8px 14px;box-shadow:0 10px 30px rgb(0 0 0 / .25)}
+.selbar b{flex:1;font-size:14px}.selbar .btn{min-height:42px;padding:8px 12px}
 .row{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line);text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;width:100%}
 .list > .row:first-child{border-top:0;padding-top:2px}
 .ico{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:var(--sunk)}
@@ -869,7 +872,7 @@ function allReminders(){
 /* ================= Navigation ================= */
 const top = () => state.stack[state.stack.length-1];
 const go = (scr) => { state.stack.push(scr); render(); window.scrollTo(0,0); };
-const back = () => { if (state.stack.length>1) state.stack.pop(); else if (!["home","comptes","dashboard"].includes(top().s)) state.stack = [{s:"home"}]; render(); window.scrollTo(0,0); };
+const back = () => { state.sel = null; if (state.stack.length>1) state.stack.pop(); else if (!["home","comptes","dashboard"].includes(top().s)) state.stack = [{s:"home"}]; render(); window.scrollTo(0,0); };
 const tab = t => { state.stack = [{s:t}]; render(); window.scrollTo(0,0); };
 
 const outside = () => ["comptes","dashboard"].includes(state.stack[0].s);
@@ -905,10 +908,53 @@ const acctBtn = () => `<button class="acctbtn" data-act="chooser" aria-label="Ch
 const spaceSeg = (full) => full ? `<div class="acctrow">${acctBtn()}<button class="iconbtn" data-act="enter" data-v="dashboard" aria-label="Tableau de bord">${ic("chart")}</button></div>` : acctBtn();
 
 /* ================= Rows ================= */
+/** Les frais Mobile Money liés à une opération la suivent (compte et contrat). */
+async function moveFee(old, doc){
+  if (!old.srcKey) return; const f = txs(x => x.srcKey === old.srcKey + ":frais")[0]; if (!f) return;
+  const {id, ...b} = f, nb = {...b, space: doc.space}; if (doc.contractId) nb.contractId = doc.contractId; else delete nb.contractId;
+  if (nb.space !== b.space || nb.contractId !== b.contractId) await store.save(id, nb);
+}
+/** Catégorie équivalente dans un autre compte (sinon « Autres »). */
+function catFor(space, type, cat){ const l = catList(space, type); return l.some(([k]) => k === cat) ? cat : (l.find(([k]) => k === (type === "in" ? "autres_in" : "autres")) || l[l.length - 1] || [cat])[0]; }
+async function moveTxs(ids, space, contractId){
+  const items = [];
+  ids.forEach(id => { const t = get(id); if (!t) return; const {id:_, ...b} = t; const nb = {...b, space, cat: catFor(space, b.type, b.cat)};
+    if (space === "pro" && contractId) { nb.contractId = contractId; if (!nb.contactId && nb.type === "in" && get(contractId).clientId) nb.contactId = get(contractId).clientId; }
+    else if (space !== "pro" || contractId === "") delete nb.contractId;
+    items.push([id, nb]);
+    const f = t.srcKey ? txs(x => x.srcKey === t.srcKey + ":frais" && !ids.includes(x.id))[0] : null;
+    if (f) { const {id:fid, ...fb} = f; const nf = {...fb, space, cat: catFor(space, "out", fb.cat)}; if (nb.contractId) nf.contractId = nb.contractId; else delete nf.contractId; items.push([fid, nf]); } });
+  return items.length ? store.saveMany(items) : false;
+}
+function moveSheet(ids){
+  const n = ids.length, cur = ids.map(get).filter(Boolean);
+  const same = cur.every(t => t.space === cur[0].space) ? cur[0].space : "";
+  let sp = same || state.space, kid = "";
+  const draw = sh => {
+    sh.querySelector("#mvBody").innerHTML = `<div class="segf acct" role="group" aria-label="Compte">${SPACES.map(k => `<button type="button" data-sp="${k}" aria-pressed="${sp === k}" style="--a:${ACCT[k].color}">${esc(SPACE_SHORT[k])}</button>`).join("")}</div>
+      ${sp === "pro" ? `<div class="field"><label for="mvK">Contrat</label><select id="mvK"><option value="">— Aucun contrat —</option>${list("contract").filter(c => c.status !== "terminé").map(c => { const i = contractInfo(c);
+        return `<option value="${esc(c.id)}" ${kid === c.id ? "selected" : ""}>${esc(c.title)} · ${esc(contactName(c.clientId) || "sans client")} · ${i.rest > 0 ? "reste " + money(i.rest) : "payé"}</option>`; }).join("")}<option value="__newk">+ Nouveau contrat…</option></select></div>` : ""}
+      <p class="small muted" style="margin:0">${sp !== (same || "") ? `Les catégories sont gardées si elles existent dans ${esc(SPACE_NAME[sp])}, sinon elles passent en « Autres ».` : ""}</p>`;
+    const k = sh.querySelector("#mvK"); if (k) k.addEventListener("change", () => { kid = k.value; });
+  };
+  openSheet(`<h3>${n > 1 ? `Déplacer ${n} opérations` : "Déplacer l'opération"}</h3><p class="small muted" style="margin:0">Choisis le compte${n > 1 ? "" : ""} et, pour Berekia, le contrat.</p><div id="mvBody" style="display:flex;flex-direction:column;gap:12px"></div>
+    <button class="btn wide" id="mvGo">${ic("check")}Appliquer</button>`, sh => {
+    draw(sh);
+    sh.addEventListener("click", e => { const b = e.target.closest("[data-sp]"); if (b) { sp = b.dataset.sp; if (sp !== "pro") kid = ""; draw(sh); } });
+    sh.querySelector("#mvGo").addEventListener("click", async () => {
+      const k = sh.querySelector("#mvK"); kid = k ? k.value : "";
+      if (kid === "__newk") { closeSheet(); const first = get(ids[0]);
+        return contractForm(null, {clientId: (first && first.contactId) || "", onCreated: async nk => { if (await moveTxs(ids, "pro", nk)) { state.sel = null; toast(`${n} opération${n>1?"s":""} rattachée${n>1?"s":""} au nouveau contrat` + contractToast(nk, (get(ids[0])||{}).type)); } }}); }
+      closeSheet();
+      if (await moveTxs(ids, sp, kid)) { state.sel = null; render(); toast(`${n} opération${n>1?"s":""} ${sp !== (same || "") ? `déplacée${n>1?"s":""} vers ${SPACE_NAME[sp]}` : "mise" + (n>1?"s":"") + " à jour"}${kid ? contractToast(kid, (get(ids[0])||{}).type) : ""}`); }
+    });
+  });
+}
 function txRow(t){
   const name = catName(t.space,t.type,t.cat), col = catColor(t.space,t.type,t.cat);
   const extra = [name, t.contactId ? contactName(t.contactId) : "", t.method||""].filter(Boolean).join(" · ");
-  return `<button class="row" data-act="editTx" data-id="${esc(t.id)}"><span class="ico" style="color:${col}">${ic(CAT_ICON[t.cat]||"wallet")}</span>
+  const sel = state.sel, on = sel && sel.has(t.id);
+  return `<button class="row${on ? " picked" : ""}" data-act="${sel ? "selTx" : "editTx"}" data-id="${esc(t.id)}" ${sel ? `aria-pressed="${!!on}"` : ""}><span class="ico" style="color:${sel ? (on ? "#fff" : "var(--muted)") : col};${on ? "background:var(--brand)" : ""}">${ic(sel ? (on ? "check" : "plus") : (CAT_ICON[t.cat]||"wallet"))}</span>
     <span class="t"><b>${esc(t.note||name)}</b><span>${esc(extra)}</span></span>
     <span class="a num"><span class="${t.type==="in"?"pos":""}" style="font-size:14.5px;font-weight:700;color:${t.type==="in"?"var(--good)":"var(--ink)"}">${t.type==="in"?"+":"−"} ${money(t.amount)}</span><span>${esc(dateTxt(t.date,{day:"numeric",month:"short"}))}</span></span></button>`;
 }
@@ -1045,7 +1091,9 @@ SCREENS.ops = () => {
   return `<header class="hero subhero"><div class="hrow"><button class="iconbtn" data-act="back" aria-label="Retour">${ic("back")}</button>${spaceSeg()}</div>
     <div><h1>Opérations</h1>${monthNav()}</div></header><div class="panel">
     <div class="kv num"><div><span>${IN_L(state.space)}</span><b style="color:var(--good)">${money(t.in)}</b></div><div><span>${OUT_L(state.space)}</span><b>${money(t.out)}</b></div></div>
-    ${filterChips()}${txGroups(shown)}</div>`;
+    <div class="ch">${filterChips()}<button class="link" data-act="selMode">${state.sel ? "Terminer" : "Sélectionner"}</button></div>
+    ${state.sel ? `<p class="small muted" style="margin:0 4px">Touche les opérations à déplacer vers un autre compte ou à rattacher à un contrat.</p>` : ""}${txGroups(shown)}
+    ${state.sel ? `<div class="selbar"><b>${state.sel.size} sélectionnée${state.sel.size>1?"s":""}</b><button class="btn" style="background:rgb(255 255 255 / .14);color:var(--bg);box-shadow:none" data-act="selAll">Tout</button><button class="btn" data-act="selMove" ${state.sel.size ? "" : "disabled"}>${ic("swap")}Déplacer</button></div>` : ""}</div>`;
 };
 
 /* --- Registre --- */
@@ -2121,9 +2169,11 @@ function txForm(preset={}, existing){
   const space = e.space || preset.space || state.space;
   const fields = [
     {id:"type", type:"seg", options:[["out","Dépense"],["in","Revenu"]], value:e.type||preset.type||"out"},
-    {id:"space", type:"seg", label:"Compte", options:SPACES.map(k=>[k,SPACE_SHORT[k]]), value:space, show:()=>!!preset.pendingId || (existing && existing.space!==state.space)},
+    {id:"space", type:"seg", label: existing ? "Compte (touche pour la déplacer)" : "Compte", options:SPACES.map(k=>[k,SPACE_SHORT[k]]), value:space, show:()=>!!preset.pendingId || !!existing},
     {id:"amount", type:"amount", label:"Montant (F CFA)", value:e.amount ?? preset.amount ?? "", required:true, msg:"Saisis un montant supérieur à 0."},
-    {id:"cat", type:"select", label:"Catégorie", options:v => catList(v.space, v.type), value:e.cat||preset.cat||""},
+    {id:"cat", type:"select", label:"Catégorie", options:v => { const l = catList(v.space, v.type), c0 = e.cat||preset.cat||"";
+      if (!existing || v.space === space || !c0 || l.some(([k]) => k === c0)) return l;
+      const alt = catFor(v.space, v.type, c0); return [...l.filter(([k]) => k === alt), ...l.filter(([k]) => k !== alt)]; }, value:e.cat||preset.cat||""},
     {id:"date", type:"date", label:"Date", value:e.date||preset.date||(state.month===ymOf(NOW)?TODAY:state.month+"-01"), required:true, half:true},
     {id:"method", type:"select", label:"Moyen", options:METHODS.map(m=>[m,m]), value:e.method||preset.method||"Espèces", half:true},
     {id:"accountId", type:"select", label:"Compte concerné", options: v => { const m = accs.filter(a => ["T-Money","Flooz"].includes(v.method) ? a.type === "mm" && a.bank === v.method : a.type !== "mm");
@@ -2133,8 +2183,8 @@ function txForm(preset={}, existing){
       pickTitle: v => v.type === "in" ? "Qui t'a envoyé cet argent ?" : "À qui as-tu envoyé cet argent ?", hint: preset.personHint || "", query: preset.personQuery || "", phone: preset.personPhone || ""},
     {id:"contractId", type:"select", label:"Contrat (facultatif)", value:e.contractId||preset.contractId||"",
       options: v => [["", "— Aucun contrat —"], ...list("contract").filter(c => c.status !== "terminé" || c.id === (e.contractId||preset.contractId||"")).map(c => { const i = contractInfo(c);
-        return [c.id, `${c.title} · ${contactName(c.clientId) || "sans client"} · ${i.rest > 0 ? "reste " + money(i.rest) : "payé"}`]; })],
-      show: v => v.space === "pro" && list("contract").length > 0},
+        return [c.id, `${c.title} · ${contactName(c.clientId) || "sans client"} · ${i.rest > 0 ? "reste " + money(i.rest) : "payé"}`]; }), ["__newk", "+ Nouveau contrat…"]],
+      show: v => v.space === "pro"},
     {id:"note", type:"text", label:"Libellé (facultatif)", value:e.note||preset.note||"", placeholder:"Ex. : courses au marché"}
   ];
   if (preset.fee) fields.push({id:"fee", type:"seg", label:`Frais de ${money(preset.fee)}`, options:[["yes","Ajouter comme dépense"],["no","Ne pas compter"]], value:"yes", show:v=>v.type==="out"});
@@ -2145,16 +2195,21 @@ function txForm(preset={}, existing){
     if (["Banque","Carte","T-Money","Flooz"].includes(v.method) && v.accountId) doc.accountId = v.accountId;
     if (contactId) doc.contactId = contactId;
     ["loanId","titheMonth","debtId","taxId","taxPeriod","srcKey","auto"].forEach(k => { const x = e[k] ?? preset[k]; if (x) doc[k] = x; });
-    if (v.space === "pro" && v.contractId) { doc.contractId = v.contractId; if (!doc.contactId && v.type === "in" && get(v.contractId).clientId) doc.contactId = get(v.contractId).clientId; }
+    if (v.space === "pro" && v.contractId && v.contractId !== "__newk") { doc.contractId = v.contractId; if (!doc.contactId && v.type === "in" && get(v.contractId).clientId) doc.contactId = get(v.contractId).clientId; }
     if (!existing && !v.date.startsWith(state.month) && top().s==="home") state.month = v.date.slice(0,7);
-    const r = await saveTx(existing ? existing.id : newId("tx"), doc, !existing);
+    const txId = existing ? existing.id : newId("tx");
+    const r = await saveTx(txId, doc, !existing);
+    if (r && existing) await moveFee(existing, doc);
+    if (r && v.space === "pro" && v.contractId === "__newk") setTimeout(() => contractForm(null, {clientId: doc.contactId || "", onCreated: async kid => {
+      const t = get(txId); if (!t) return; const {id:_, ...b} = t; await store.save(txId, {...b, contractId: kid}); await moveFee(t, {...b, contractId: kid}); toast("Opération rattachée au nouveau contrat" + contractToast(kid, b.type)); }}), 350);
     if (r && preset.pendingId) {
       if (preset.fee && v.type==="out" && v.fee==="yes") await store.save(newId("tx"), {kind:"tx", space:v.space, type:"out", amount:preset.fee, cat:"autres", date:v.date, method:v.method, note:`Frais ${v.method}`, srcKey:(preset.srcKey||"")+":frais", createdAt:Date.now(), ...(doc.contractId?{contractId:doc.contractId}:{}), ...(doc.accountId?{accountId:doc.accountId}:{})});
       if (doc.accountId && preset.smsBalance) await noteSmsBalance(doc.accountId, preset.smsBalance, v.date);
       await store.remove(preset.pendingId);
       if (top().s !== "valider") { state.stack = [{s:"home"},{s:"valider"}]; render(); }
     }
-    if (r) toast((existing ? "Opération modifiée" : preset.pendingId ? "Opération validée" : "Opération ajoutée") + (r.saved ? ` · ${money(r.saved)} mis en épargne` : "") + (doc.contractId ? contractToast(doc.contractId, doc.type) : ""));
+    if (r && existing && existing.space !== doc.space) toast(`Opération déplacée vers ${SPACE_NAME[doc.space]}` + (doc.contractId ? contractToast(doc.contractId, doc.type) : ""));
+    else if (r) toast((existing ? "Opération modifiée" : preset.pendingId ? "Opération validée" : "Opération ajoutée") + (r.saved ? ` · ${money(r.saved)} mis en épargne` : "") + (doc.contractId ? contractToast(doc.contractId, doc.type) : ""));
   }, danger: existing && realOnly(existing.id) ? {label:"Supprimer l'opération", onClick: async()=>{ if (await removeTx(existing.id)) toast("Opération supprimée"); }} : null});
 }
 
@@ -2752,6 +2807,10 @@ document.addEventListener("click", e => {
       const wait = pendingList().filter(x => !x.contactId && !x.noContact).length;
       toast(`${n} opération${n>1?"s":""} validée${n>1?"s":""}` + (wait ? ` · ${wait} attend${wait>1?"ent":""} que tu choisisses la personne` : pendingList().length ? " · les doublons possibles restent à trier" : "")); }, legacy: () => { ls.del("mf5-legacy-done"); offerLegacy(); },
     editTx: () => { const t = get(id); if (t) txForm({}, t); },
+    selMode: () => { state.sel = state.sel ? null : new Set(); render(); },
+    selTx: () => { if (!state.sel) return; state.sel.has(id) ? state.sel.delete(id) : state.sel.add(id); render(); },
+    selAll: () => { const ids = [...document.querySelectorAll('[data-act="selTx"]')].map(b => b.dataset.id); const all = ids.every(i => state.sel.has(i)); ids.forEach(i => all ? state.sel.delete(i) : state.sel.add(i)); render(); },
+    selMove: () => { if (state.sel && state.sel.size) { if (demoBlock()) return; moveSheet([...state.sel]); } },
     newDebt: () => debtForm(null, id),
     editDebt: () => { if (realOnly(id)) debtForm(get(id)); else toast("C'est un exemple."); },
     debtPay: () => { const d = get(id); if (!realOnly(id)) { toast("C'est un exemple. Ajoute ta propre ligne au registre."); return; } debtPayForm(d); },
