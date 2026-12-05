@@ -151,6 +151,19 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 .chip[aria-pressed="true"]{background:var(--brand-soft);color:var(--brand);border-color:transparent}
 .grp{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:2px 2px -4px}
 .list{display:flex;flex-direction:column}
+.bline{display:flex;flex-direction:column;gap:5px;padding:8px 0;border-top:1px solid var(--line)}
+.bline .bl-n{font-size:14px;font-weight:600;min-width:0}.bline .bl-v{font-size:14px;white-space:nowrap}
+.bline.over{background:linear-gradient(90deg,var(--bad-soft,#fde8e8),transparent);border-radius:8px;padding:8px 6px}
+.vlist{display:flex;flex-direction:column}.vrow{display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.vrow:first-child{border-top:0}.vrow>span:first-child{display:flex;flex-direction:column;min-width:0}.vrow>span:first-child b{font-size:14px}
+.vrow .num{display:flex;flex-direction:column;align-items:flex-end;font-weight:800;font-size:15px;min-width:58px}.vrow .num small{font-size:11px;color:var(--muted);font-weight:500}
+.vdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}.vdot.ok{background:var(--good)}.vdot.warn{background:var(--warn)}.vdot.bad{background:var(--bad)}
+.rep{display:flex;flex-direction:column;gap:6px;padding-top:6px}.rep .ch{flex-wrap:wrap;gap:4px}
+.repbar{position:relative;height:9px;border-radius:6px;background:var(--line);overflow:visible}.repbar i{position:absolute;inset:0 auto 0 0;background:var(--brand);border-radius:6px}
+.repbar s{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);border-radius:2px;margin-left:-1px}
+.tblwrap{overflow-x:auto;margin:0 -4px}.btbl{width:100%;border-collapse:collapse;font-size:13px}.btbl th,.btbl td{padding:7px 6px;text-align:right;white-space:nowrap;border-top:1px solid var(--line)}
+.btbl th:first-child{text-align:left;font-weight:600}.btbl thead th{font-size:11.5px;color:var(--muted);font-weight:600;border-top:0}.btbl tr.tot th,.btbl tr.tot td{font-weight:800}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 .row.picked{background:var(--brand-soft);border-radius:12px}
 .selbar{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:5;display:flex;gap:8px;align-items:center;background:var(--ink);color:var(--bg);border-radius:16px;padding:8px 8px 8px 14px;box-shadow:0 10px 30px rgb(0 0 0 / .25)}
 .selbar b{flex:1;font-size:14px}.selbar .btn{min-height:42px;padding:8px 12px}
@@ -312,8 +325,13 @@ html,body,button,a,label,[data-act]{touch-action:manipulation}
 /* ================= Constants ================= */
 const CATS = {
   perso:{
-    out:[["alim","Alimentation"],["transport","Transport"],["logement","Logement"],["factures","Eau, électricité, internet"],["sante","Santé"],["famille","Famille"],["dime","Dîme"],["dons","Offrandes & dons"],["pret","Remboursement prêt"],["placement","Placements (FCP)"],["loisirs","Loisirs"],["autres","Autres dépenses"]],
-    in:[["salaire","Salaire"],["prestations","Prestations"],["dons_recus","Dons reçus"],["remb_recu","Remboursement reçu"],["rachat_fcp","Rachats & dividendes FCP"],["autres_in","Autres revenus"]]
+    out:[["dime","Dîme","1 · Dieu"],["dons","Offrandes","1 · Dieu"],["oeuvres","Dons, œuvres sociales, missions","1 · Dieu"],
+      ["tontine","Tontine (cotisation versée)","2 · Le noyau"],["placement","Placements (FCP)","2 · Le noyau"],["projet","Projet (terrain, construction, études…)","2 · Le noyau"],
+      ["logement","Loyer ou logement","3 · Les essentiels"],["alim","Alimentation","3 · Les essentiels"],["transport","Transport (zém, taxi, carburant)","3 · Les essentiels"],["factures","Électricité & eau","3 · Les essentiels"],["gaz","Gaz, charbon","3 · Les essentiels"],["communication","Communication (crédit, data, internet)","3 · Les essentiels"],["scolarite","Scolarité & fournitures","3 · Les essentiels"],["cantine","Cantine, garde des enfants","3 · Les essentiels"],["sante","Santé","3 · Les essentiels"],["mutuelle","Mutuelle, assurance santé","3 · Les essentiels"],["entretien","Entretien moto ou voiture","3 · Les essentiels"],["personnel","Personnel de maison","3 · Les essentiels"],["frais_fin","Frais bancaires & mobile money","3 · Les essentiels"],
+      ["pret","Remboursement prêt","4 · Les dettes"],["dette","Remboursement de dettes","4 · Les dettes"],
+      ["famille","Soutien aux parents","5 · La famille"],["ceremonies","Cérémonies (mariages, funérailles…)","5 · La famille"],["cotis_asso","Cotisations (associations, communauté)","5 · La famille"],["aides","Dépannages & aides ponctuelles","5 · La famille"],
+      ["habillement","Habillement & soins","6 · La vie"],["repas","Repas dehors, boissons","6 · La vie"],["loisirs","Loisirs & sorties","6 · La vie"],["cadeaux","Cadeaux & fêtes","6 · La vie"],["abonnements","Abonnements (TV, applis)","6 · La vie"],["imprevus","Imprévus","6 · La vie"],["autres","Autres dépenses","6 · La vie"]],
+    in:[["salaire","Salaire net"],["primes","Primes, commissions, heures sup"],["prestations","Prestations, activité secondaire"],["loyers","Loyers perçus"],["dons_recus","Aides et dons reçus"],["ventes","Ventes ponctuelles"],["remb_recu","Remboursement reçu"],["rachat_fcp","Rachats & dividendes FCP"],["autres_in","Autres revenus"]]
   },
   lambano:{
     out:[["evenements","Cultes & événements"],["social","Aide sociale"],["materiel","Matériel"],["transport","Transport"],["com","Communication & internet"],["location","Location de salle"],["autres","Autres dépenses"]],
@@ -326,7 +344,9 @@ const CATS = {
 };
 const CAT_ICON = {alim:"cart",transport:"car",logement:"home",factures:"bolt",sante:"heart",famille:"users",dime:"church",dons:"heart",pret:"bank",loisirs:"film",autres:"wallet",
   salaire:"wallet",prestations:"camera",dons_recus:"heart",remb_recu:"down",autres_in:"wallet",cotisations:"users",offrandes:"church",evenements:"calendar",social:"heart",
-  materiel:"tool",com:"phone",prestataires:"users",salaires:"users",location:"calendar",marketing:"mega",taxes:"bank",photo:"camera",video:"video",livestream:"live",event:"calendar",placement:"trend",rachat_fcp:"trend"};
+  materiel:"tool",com:"phone",prestataires:"users",salaires:"users",location:"calendar",marketing:"mega",taxes:"bank",photo:"camera",video:"video",livestream:"live",event:"calendar",placement:"trend",rachat_fcp:"trend",
+  oeuvres:"heart",tontine:"users",projet:"home",gaz:"bolt",communication:"phone",scolarite:"book",cantine:"users",mutuelle:"heart",entretien:"tool",personnel:"users",frais_fin:"bank",
+  dette:"loan",ceremonies:"calendar",cotis_asso:"users",aides:"heart",habillement:"user",repas:"cart",cadeaux:"heart",abonnements:"film",imprevus:"bell",primes:"wallet",loyers:"home",ventes:"cart"};
 const METHODS = ["Espèces","T-Money","Flooz","Banque","Carte"];
 const SPACES = ["perso","lambano","pro"];
 const SPACE_NAME = {perso:"Personnel", lambano:"Lambano", pro:"Berekia Multiservices"};
@@ -589,7 +609,7 @@ function undoRecord(id, before, after){
   clearTimeout(undoT); undoT = setTimeout(() => { if (undoCur) { undoCur.ch = undoCur.ch.filter(c => JSON.stringify(c.before) !== JSON.stringify(c.after)); if (!undoCur.ch.length) undoLog.shift(); else undoCur.label = undoLabel(undoCur); } undoCur = null; undoSave(); }, 700);
 }
 const UNDO_KIND = {tx:"Opération", pending:"Opération à valider", fundop:"Opération FCP", fund:"Fonds", fundvl:"Valeur liquidative", fundpend:"Bordereau à valider", debt:"Registre",
-  contract:"Contrat", contact:"Contact", account:"Compte", bankmv:"Mouvement de compte", loan:"Prêt", budget:"Budget", goal:"Objectif d'épargne", saving:"Épargne", tax:"Impôt", settings:"Réglages"};
+  contract:"Contrat", contact:"Contact", account:"Compte", bankmv:"Mouvement de compte", loan:"Prêt", budget:"Plafond", bplan:"Budget du mois", goal:"Objectif d'épargne", saving:"Épargne", tax:"Impôt", settings:"Réglages"};
 const UNDO_RANK = ["tx","fundop","debt","contract","loan","bankmv","fund","fundvl","tax","account","goal","budget","contact","pending","fundpend","saving","settings"];
 function undoWhat(d){ if (!d) return "";
   if (d.kind === "tx") return `${d.type === "in" ? "+" : "−"} ${money(d.amount)} · ${catName(d.space, d.type, d.cat)}${d.note ? " · " + d.note : ""}`;
@@ -865,6 +885,8 @@ function allReminders(){
   const ymNow = ymOf(NOW);
   list("budget", b => b.limit > 0).forEach(b => { const spent = txs(t => t.space===b.space && t.type==="out" && t.cat===b.cat && t.date.startsWith(ymNow)).reduce((x,t)=>x+t.amount,0);
     if (spent > b.limit) out.push({icon:"target", tone:"bad", title:`Budget dépassé · ${catName(b.space,"out",b.cat)}`, sub:`${money(spent)} sur ${money(b.limit)} ce mois-ci`, go:{s:"budgets"}, date:ymNow+"-31", sp:b.space}); });
+  if (budPlan(ymNow)) { const bc = budCalc(ymNow); bc.envs.flatMap(e => e.lines).filter(x => x.p > 0 && x.r > x.p).sort((a, b) => (b.r - b.p) - (a.r - a.p)).slice(0, 3)
+    .forEach(x => out.push({icon:"target", tone:"bad", title:`Enveloppe dépassée · ${x.n}`, sub:`${money(x.r)} sur ${money(x.p)} prévus ce mois-ci`, go:{s:"budgets"}, date:ymNow+"-31", sp:"perso"})); }
   out.forEach(r => { if (r.sp && r.sp !== "*") r.go.sp = r.sp; });
   return out.sort((a,b)=>a.date.localeCompare(b.date));
 }
@@ -1211,6 +1233,187 @@ SCREENS.budgets = () => {
       <div class="ch small muted num"><span>${money(s)} sur ${money(l)}</span><button class="link" data-act="budget" data-v="${k}">Modifier</button></div></div>`; }).join("") : `<p class="empty">Aucun plafond défini.</p>`}</section>
     ${without.length?`<section class="card"><h2>Sans plafond</h2><div class="chips">${without.map(([k,n])=>`<button class="chip" data-act="budget" data-v="${k}">${esc(n)}${spent[k]?` · <span class="num">${fmt(spent[k])}</span>`:""}</button>`).join("")}</div></section>`:""}</div>`;
 };
+/* ================= Budget DS : la méthode des enveloppes =================
+   Inspiré du classeur « Budget DS » (WebiFinances) : chaque mois, un prévu par ligne (à faire avant le début du mois),
+   le réel vient tout seul des opérations enregistrées. Objectif : solde prévu = 0, chaque franc a une mission. */
+const ENV = [
+  {k:"dieu", n:"Dieu", sub:"dîme et offrandes", ref:.10, cats:["dime","dons","oeuvres"]},
+  {k:"noyau", n:"Le noyau", sub:"épargne et projets", ref:.10, cats:["epargne","tontine","placement","projet"]},
+  {k:"essentiels", n:"Les essentiels", sub:"logement, nourriture, transport, factures…", ref:.50, cats:["logement","alim","transport","factures","gaz","communication","scolarite","cantine","sante","mutuelle","entretien","personnel","frais_fin"]},
+  {k:"dettes", n:"Les dettes", sub:"mensualités", ref:.20, cats:["pret","dette"]},
+  {k:"famille", n:"La famille", sub:"solidarité planifiée", ref:null, cats:["famille","ceremonies","cotis_asso","aides"]},
+  {k:"vie", n:"La vie", sub:"personnel, loisirs, imprévus", ref:null, cats:["habillement","repas","loisirs","cadeaux","abonnements","imprevus","autres"]}
+];
+const BUD_IN = ["salaire","primes","prestations","loyers","dons_recus","ventes","autres_in"];
+const BUD_NOT_IN = ["remb_recu","rachat_fcp"];
+const budLabel = k => k === "epargne" ? "Épargne (automatique et spontanée)" : k.startsWith("in:") ? catName("perso", "in", k.slice(3)) : catName("perso", "out", k);
+const budPlan = ym => get("bp_" + ym);
+function budBase(){ const s = settings(); return Number(s.budgetBase) || 0; }
+/** Réel du mois, ligne par ligne, depuis les opérations Perso et l'épargne. */
+function budReal(ym){
+  const r = {};
+  txs(t => t.space === "perso" && t.date.startsWith(ym)).forEach(t => {
+    if (t.type === "in") { if (BUD_NOT_IN.includes(t.cat)) return; const k = "in:" + (BUD_IN.includes(t.cat) ? t.cat : "autres_in"); r[k] = (r[k] || 0) + t.amount; }
+    else { const k = t.debtId && (t.cat === "autres" || !t.cat) ? "dette" : t.cat; r[k] = (r[k] || 0) + t.amount; }
+  });
+  list("saving", m => m.date && m.date.startsWith(ym) && (!m.space || m.space === "perso")).forEach(m => { r.epargne = (r.epargne || 0) + signedSaving(m); });
+  return r;
+}
+/** Prévu du mois : la dîme suit le taux × revenus prévus tant qu'elle n'est pas saisie à la main. */
+function budPrev(ym){
+  const b = budPlan(ym), p = {...((b && b.p) || {})};
+  const revP = BUD_IN.reduce((s, k) => s + (Number(p["in:" + k]) || 0), 0);
+  if (p.dime === undefined || p.dime === null || p.dime === "") p.dime = Math.round(revP * (settings().tithePct || 10) / 100), p._dimeAuto = true;
+  return p;
+}
+function budLines(env, p, r){
+  const known = new Set(ENV.flatMap(e => e.cats));
+  let cats = env.cats.slice();
+  if (env.k === "vie") cats = cats.concat([...new Set([...Object.keys(p), ...Object.keys(r)])].filter(k => !k.startsWith("in:") && !k.startsWith("_") && !known.has(k)));
+  return cats.map(k => ({k, n: budLabel(k), p: Number(p[k]) || 0, r: r[k] || 0}));
+}
+function budCalc(ym){
+  const p = budPrev(ym), r = budReal(ym);
+  const rev = BUD_IN.map(k => ({k: "in:" + k, n: catName("perso", "in", k), p: Number(p["in:" + k]) || 0, r: r["in:" + k] || 0}));
+  const revP = rev.reduce((s, x) => s + x.p, 0), revR = rev.reduce((s, x) => s + x.r, 0);
+  const envs = ENV.map(e => { const lines = budLines(e, p, r); return {...e, lines, p: lines.reduce((s, x) => s + x.p, 0), r: lines.reduce((s, x) => s + x.r, 0)}; });
+  const envP = envs.reduce((s, e) => s + e.p, 0), envR = envs.reduce((s, e) => s + e.r, 0);
+  return {ym, p, r, rev, revP, revR, envs, envP, envR, soldeP: revP - envP, soldeR: revR - envR, plan: budPlan(ym), dimeAuto: !!p._dimeAuto};
+}
+const pctOf = (a, b) => b ? a / b : null;
+const fmtPct = x => x === null ? "—" : `${fmtDec(x * 100, 0)} %`;
+function voyant(kind, x){
+  if (x === null) return "";
+  if (kind === "solde") return x >= .10 ? "ok" : x >= 0 ? "warn" : "bad";
+  if (kind === "dettes") return x < .15 ? "ok" : x <= .33 ? "warn" : "bad";
+  if (kind === "noyau") return x >= .10 ? "ok" : x >= .05 ? "warn" : "bad";
+  if (kind === "dieu") return x >= .10 ? "ok" : "warn";
+  if (kind === "essentiels") return x <= .50 ? "ok" : x <= .60 ? "warn" : "bad";
+  return "";
+}
+const dot = t => t ? `<i class="vdot ${t}" aria-hidden="true"></i>` : "";
+function budRow(x, opts = {}){
+  const over = x.r > x.p && x.r > 0, w = x.p ? Math.min(100, x.r / x.p * 100) : (x.r ? 100 : 0);
+  return `<div class="bline${over && !opts.income ? " over" : ""}"><div class="ch"><span class="bl-n">${esc(x.n)}${opts.auto ? ` <span class="pill info">auto</span>` : ""}</span>
+    <span class="num bl-v"><b style="color:${over && !opts.income ? "var(--bad)" : "var(--ink)"}">${fmt(x.r)}</b><span class="muted"> / ${fmt(x.p)}</span></span></div>
+    ${x.p || x.r ? `<div class="bar ${over ? (opts.income ? "good" : "bad") : ""}" style="height:5px"><i style="width:${w}%"></i></div>` : ""}</div>`;
+}
+const budgetsCeil = SCREENS.budgets;
+SCREENS.budgets = (scr) => state.space === "perso" ? budgetDS(scr) : budgetsCeil(scr);
+function budgetDS(){
+  const year = state.budYear, c = budCalc(state.month), s = settings();
+  const head = `<header class="hero subhero"><div class="hrow"><button class="iconbtn" data-act="back" aria-label="Retour">${ic("back")}</button>${spaceSeg()}</div>
+    <div><h1>Budget</h1>${year ? `<div class="mnav"><button data-act="budYearNav" data-v="-1" aria-label="Année précédente">‹</button><span class="num">Année ${state.month.slice(0, 4)}</span><button data-act="budYearNav" data-v="1" aria-label="Année suivante">›</button></div>` : monthNav()}</div></header>`;
+  const tabs = `<div class="chips"><button class="chip" data-act="budYear" data-v="0" aria-pressed="${!year}">Mois</button><button class="chip" data-act="budYear" data-v="1" aria-pressed="${!!year}">Bilan annuel</button>
+    <button class="chip" data-act="budSim">${ic("trend")}Simulateur d'épargne</button></div>`;
+  if (year) return head + `<div class="panel">${tabs}${budgetYear(state.month.slice(0, 4))}</div>`;
+  const prep = c.plan ? "" : `<section class="card" style="background:var(--brand-soft)"><h2>Prépare ton budget de ${esc(monthName(state.month))}</h2>
+    <p class="small muted" style="margin:0">La méthode des enveloppes : avant le début du mois, donne une mission à chaque franc de tes revenus, dans cet ordre : <b>Dieu, le noyau (épargne), les essentiels, les dettes, la famille, la vie</b>. Le réel se remplit tout seul avec tes opérations.</p>
+    <div class="btns">${budPlan(shiftYM(state.month, -1)) ? `<button class="btn" data-act="budCopy">${ic("swap")}Reprendre le prévu de ${esc(monthName(shiftYM(state.month, -1), {month: "long"}))}</button>` : ""}
+    <button class="btn ${budPlan(shiftYM(state.month, -1)) ? "soft" : ""}" data-act="budFromReal">${ic("chart")}Partir de mes dépenses réelles</button><button class="btn ghost" data-act="budEdit" data-v="rev">Commencer par mes revenus</button></div></section>`;
+  if (!c.plan && !c.revR && !c.envR) return head + `<div class="panel">${tabs}${prep}</div>`;
+  const lect = !c.revP ? "" : c.soldeP === 0 ? `<b style="color:var(--good)">Équilibré ✓</b> chaque franc a une mission` : c.soldeP > 0 ? `<b style="color:var(--warn)">${money(c.soldeP)} sans mission</b> : à placer dans une enveloppe` : `<b style="color:var(--bad)">À réduire de ${money(-c.soldeP)}</b> : les enveloppes dépassent les revenus`;
+  const base = budBase(), surplus = base > 0 ? Math.max(0, c.revR - base) : 0;
+  const v = [["solde", "Solde / revenus", "vert ≥ 10 %, rouge < 0", c.soldeP, c.soldeR], ["dettes", "Endettement", "vert < 15 %, rouge > 33 %", c.envs[3].p, c.envs[3].r], ["noyau", "Épargne (le noyau)", "vert ≥ 10 %, rouge < 5 %", c.envs[1].p, c.envs[1].r],
+    ["dieu", "Part de Dieu", "repère 10 %", c.envs[0].p, c.envs[0].r], ["essentiels", "Part des essentiels", "repère 50 %", c.envs[2].p, c.envs[2].r]];
+  const famVie = {p: c.envs[4].p + c.envs[5].p, r: c.envs[4].r + c.envs[5].r};
+  return head + `<div class="panel">${sampleBanner()}${tabs}${prep}
+    <section class="card"><div class="kv num"><div><span>Revenus prévus</span><b>${money(c.revP)}</b></div><div><span>Revenus réels</span><b style="color:var(--good)">${money(c.revR)}</b></div>
+      <div><span>Enveloppes prévues</span><b>${money(c.envP)}</b></div><div><span>Dépensé / mis de côté</span><b>${money(c.envR)}</b></div>
+      <div><span>Solde prévu</span><b style="color:${c.soldeP === 0 ? "var(--good)" : c.soldeP > 0 ? "var(--warn)" : "var(--bad)"}">${money(c.soldeP)}</b></div><div><span>Solde réel</span><b style="color:${c.soldeR >= 0 ? "var(--good)" : "var(--bad)"}">${money(c.soldeR)}</b></div></div>
+      ${lect ? `<p class="small" style="margin:0">${lect}</p>` : `<p class="small muted" style="margin:0">Indique tes revenus prévus pour voir si chaque franc a une mission.</p>`}
+      ${surplus ? `<div class="alert"><span class="ico" style="background:var(--gold-soft,var(--brand-soft));color:var(--gold,var(--brand))">${ic("piggy")}</span><span><b>Surplus de ${money(surplus)} à verser au réservoir</b><span>Tes revenus du mois dépassent ton revenu de base (${money(base)}).</span></span><button class="btn soft" data-act="budSurplus" data-v="${surplus}">Épargner</button></div>` : ""}</section>
+    <section class="card"><h2>Les voyants</h2><div class="vlist">${v.map(([k, n, h, a, b]) => { const pp = pctOf(a, c.revP), rr = pctOf(b, c.revR);
+      return `<div class="vrow"><span><b>${n}</b><span class="small muted">${h}</span></span><span class="num"><span>${dot(voyant(k, pp))}${fmtPct(pp)}</span><small>prévu</small></span><span class="num"><span>${dot(voyant(k, rr))}${fmtPct(rr)}</span><small>réel</small></span></div>`; }).join("")}</div></section>
+    <section class="card"><h2>Répartition</h2><p class="small muted" style="margin:0">Une boussole, pas une prison : sans dettes, les 20 % vont à l'épargne et aux projets.</p>
+      ${[[c.envs[0], .10], [c.envs[1], .10], [c.envs[2], .50], [c.envs[3], .20], [{n: "Famille et vie", ...famVie}, .10]].map(([e, ref], i) => { const pp = pctOf(e.p, c.revP) || 0, rr = pctOf(e.r, c.revR) || 0;
+        return `<div class="rep"><div class="ch small"><b>${i + 1 < 5 ? i + 1 : "5 + 6"} · ${esc(e.n)}</b><span class="num muted">repère ${fmtDec(ref * 100, 0)} % · prévu <b style="color:var(--ink)">${fmtPct(c.revP ? pp : null)}</b> · réel <b style="color:var(--ink)">${fmtPct(c.revR ? rr : null)}</b></span></div>
+        <div class="repbar"><i style="width:${Math.min(100, pp * 100)}%"></i><s style="left:${ref * 100}%"></s></div></div>`; }).join("")}</section>
+    <section class="card"><div class="ch"><h2>Revenus</h2><button class="link" data-act="budEdit" data-v="rev">Prévu</button></div><span class="small muted">Réel / prévu, net, réellement perçu</span>
+      ${c.rev.filter(x => x.p || x.r).map(x => budRow(x, {income: true})).join("") || `<p class="empty">Touche « Prévu » pour saisir tes revenus du mois.</p>`}</section>
+    ${c.envs.map((e, i) => `<section class="card"><div class="ch"><div><h2>${i + 1} · ${esc(e.n)}</h2><span class="small muted">${esc(e.sub)}</span></div><button class="link" data-act="budEdit" data-v="${e.k}">Prévu</button></div>
+      <div class="ch num"><span class="small muted">Réel ${money(e.r)} sur ${money(e.p)} prévus</span><span class="pill ${e.r > e.p && e.p ? "bad" : e.p && e.r / e.p >= .8 ? "warn" : "ok"}">${e.p ? fmtPct(e.r / e.p) : "—"}</span></div>
+      ${e.lines.filter(x => x.p || x.r).map(x => budRow(x, {auto: x.k === "dime" && c.dimeAuto})).join("") || `<p class="small muted" style="margin:0">Rien de prévu ni de dépensé.</p>`}
+      ${e.k === "noyau" && list("goal").length ? `<button class="link" data-act="go" data-v="epargne">Voir mes objectifs d'épargne</button>` : ""}</section>`).join("")}
+    <section class="card"><h2>Bloc-notes du mois</h2><p class="small muted" style="margin:0">Rendez-vous budgétaire de la semaine, transferts, décisions.</p>
+      <textarea id="budNote" rows="3" style="border:1px solid var(--line);background:var(--bg);border-radius:13px;padding:12px;font-size:16px;width:100%;resize:vertical">${esc((c.plan && c.plan.note) || "")}</textarea>
+      <button class="btn soft" data-act="budNote">Enregistrer la note</button></section>
+    <div class="btns"><button class="btn ghost" data-act="budSettings">${ic("settings")}Réglages du budget</button>${c.plan ? `<button class="btn ghost" data-act="budCopyNext">Copier vers ${esc(monthName(shiftYM(state.month, 1), {month: "long"}))}</button>` : ""}</div></div>`;
+}
+function budgetYear(y){
+  const months = Array.from({length: 12}, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`), cs = months.map(budCalc);
+  const sum = f => cs.reduce((s, c) => s + f(c), 0), revR = sum(c => c.revR), revP = sum(c => c.revP), n = cs.filter(c => c.revR > 0).length;
+  const row = (name, P, R, bold) => `<tr${bold ? ` class="tot"` : ""}><th>${esc(name)}</th><td>${fmt(P)}</td><td>${fmt(R)}</td><td style="color:${P - R < 0 ? "var(--bad)" : "var(--ink)"}">${fmt(P - R)}</td><td>${revR ? fmtDec(R / revR * 100, 0) + " %" : "—"}</td><td>${n ? fmt(Math.round(R / n)) : "—"}</td></tr>`;
+  const envT = ENV.map((e, i) => [e.n, sum(c => c.envs[i].p), sum(c => c.envs[i].r)]);
+  const envP = envT.reduce((s, x) => s + x[1], 0), envR = envT.reduce((s, x) => s + x[2], 0);
+  return `<section class="card"><h2>Bilan ${y}</h2><p class="small muted" style="margin:0">${n} mois avec des revenus enregistrés. Écart = prévu − réel.</p>
+    <div class="tblwrap"><table class="btbl num"><thead><tr><th></th><th>Prévu</th><th>Réel</th><th>Écart</th><th>% rev.</th><th>Moy./mois</th></tr></thead><tbody>
+    ${row("Revenus", revP, revR, true)}${envT.map(([nm, P, R], i) => row(`${i + 1} · ${nm}`, P, R)).join("")}${row("Total enveloppes", envP, envR, true)}${row("Solde", revP - envP, revR - envR, true)}</tbody></table></div></section>
+    <section class="card"><h2>Mois par mois</h2><div class="list">${cs.map(c => `<button class="row" data-act="budMonth" data-v="${c.ym}"><span class="ico" style="color:${c.soldeR >= 0 ? "var(--good)" : "var(--bad)"}">${ic("calendar")}</span>
+      <span class="t"><b style="text-transform:capitalize">${esc(monthName(c.ym, {month: "long"}))}</b><span class="num">revenus ${fmt(c.revR)} · enveloppes ${fmt(c.envR)}</span></span><span class="a num"><span style="font-weight:700;color:${c.soldeR >= 0 ? "var(--good)" : "var(--bad)"}">${signed(c.soldeR)}</span></span></button>`).join("")}</div></section>`;
+}
+/** Saisie du prévu d'une enveloppe (ou des revenus). */
+function budEditForm(k){
+  const c = budCalc(state.month), plan = c.plan || {kind: "bplan", month: state.month, p: {}};
+  const env = ENV.find(e => e.k === k);
+  const lines = k === "rev" ? c.rev : c.envs.find(e => e.k === k).lines;
+  const real = c.r, prev = budPrev(shiftYM(state.month, -1));
+  form({title: k === "rev" ? "Revenus prévus" : `${env.n} · prévu`, intro: `${esc(monthName(state.month))}. ${k === "rev" ? "Revenus nets que tu comptes vraiment percevoir." : env.k === "dieu" ? `Laisse la dîme vide pour la calculer à ${settings().tithePct || 10} % des revenus prévus.` : env.k === "noyau" ? "« Épargne » regroupe ton épargne automatique de 10 % et ton épargne spontanée." : ""} Sous chaque ligne : le réel de ce mois et le prévu du mois dernier.`,
+    fields: lines.map(x => ({id: x.k.replace(":", "__"), type: "amount", label: x.n, value: x.k === "dime" && c.dimeAuto ? "" : (plan.p[x.k] ?? ""), placeholder: x.k === "dime" && c.dimeAuto ? `auto : ${fmt(c.p.dime)}` : "0",
+      hint: `Réel ${fmt(real[x.k] || 0)}${prev[x.k] ? ` · mois dernier ${fmt(prev[x.k])}` : ""}`})),
+    submit: "Enregistrer le prévu", onSubmit: async v => {
+      const p = {...plan.p};
+      lines.forEach(x => { const val = v[x.k.replace(":", "__")]; if (val === "" || val === null || val === undefined) delete p[x.k]; else p[x.k] = Number(val) || 0; });
+      const {id: _, ...b} = plan;
+      if (await store.save("bp_" + state.month, {...b, kind: "bplan", month: state.month, p})) { const c2 = budCalc(state.month);
+        toast(c2.soldeP === 0 && c2.revP ? "Équilibré : chaque franc a une mission" : c2.soldeP > 0 ? `Prévu enregistré · ${money(c2.soldeP)} encore sans mission` : c2.revP ? `Prévu enregistré · à réduire de ${money(-c2.soldeP)}` : "Prévu enregistré"); }
+    }});
+}
+function budSettingsForm(){
+  const s = settings();
+  form({title: "Réglages du budget", intro: "La dîme prévue se calcule sur les revenus prévus (le module Dîme, lui, reste sur le bénéfice du mois).", fields: [
+    {id: "tithePct", type: "number", label: "Taux de dîme (%)", value: String(s.tithePct ?? 10), half: true},
+    {id: "budgetBase", type: "amount", label: "Revenu de base (revenus irréguliers)", value: s.budgetBase || "", half: true, placeholder: "0 = désactivé"}
+  ], onSubmit: async v => { if (await saveSettings({tithePct: numFR(v.tithePct) || 0, budgetBase: Number(v.budgetBase) || 0})) toast("Réglages enregistrés"); }});
+}
+/** Simulateur d'épargne : versements mensuels capitalisés une fois par an (comme le classeur). */
+function budSimSheet(){
+  const s = settings().sim || {m: 25000, r: 4, a: 0, inf: 2, goal: 5000000, years: 10};
+  openSheet(`<h3>Simulateur d'épargne</h3><p class="small muted" style="margin:0">Ne mange pas tes noyaux : combien deviendra ton épargne régulière ?</p>
+    <div class="grid2">${[["m", "Épargne mensuelle (F)", s.m], ["r", "Rendement annuel (%)", s.r], ["a", "Apport initial (F)", s.a], ["inf", "Inflation annuelle (%)", s.inf], ["goal", "Objectif (F)", s.goal], ["years", "Durée souhaitée (ans)", s.years]]
+      .map(([k, l, val]) => `<div class="field"><label for="sim-${k}">${l}</label><input id="sim-${k}" inputmode="decimal" value="${esc(String(val))}"></div>`).join("")}</div>
+    <div id="simOut"></div><p class="small muted" style="margin:0">Chaque année, les 12 versements s'ajoutent au capital, puis l'ensemble rapporte le rendement. Demande le taux réel à ta banque, ton IMF ou ta SGI.</p>`, sh => {
+    const calc = () => {
+      const g = k => numFR(sh.querySelector("#sim-" + k).value), m = g("m"), r = g("r") / 100, a = g("a"), inf = g("inf") / 100, goal = g("goal"), N = Math.max(1, Math.round(g("years")) || 10);
+      const rows = []; let val = 0, cum = 0;
+      for (let y = 1; y <= 30; y++) { cum = (y === 1 ? a : cum) + 12 * m; val = (12 * m + (y === 1 ? a : val)) * (1 + r); rows.push({y, cum, val, gain: val - cum, today: val / Math.pow(1 + inf, y)}); }
+      const reach = goal > 0 ? (rows.find(x => x.val >= goal) || null) : null;
+      const need = goal > 0 ? Math.max(0, r === 0 ? (goal - a) / (12 * N) : (goal - a * Math.pow(1 + r, N)) / (12 * (1 + r) * ((Math.pow(1 + r, N) - 1) / r))) : 0;
+      const at = rows[Math.min(29, N - 1)];
+      sh.querySelector("#simOut").innerHTML = `<div class="kv num"><div><span>Objectif atteint en</span><b>${goal > 0 ? (reach ? reach.y + " an" + (reach.y > 1 ? "s" : "") : "plus de 30 ans") : "—"}</b></div>
+        <div><span>Pour l'atteindre en ${N} ans</span><b>${goal > 0 ? money(Math.ceil(need / 100) * 100) + " / mois" : "—"}</b></div>
+        <div><span>Valeur après ${N} ans</span><b style="color:var(--brand)">${money(at.val)}</b></div><div><span>dont gains</span><b style="color:var(--good)">${money(at.gain)}</b></div></div>
+        <div class="tblwrap"><table class="btbl num"><thead><tr><th>An</th><th>Versé</th><th>Valeur</th><th>Gains</th><th>En F d'aujourd'hui</th></tr></thead><tbody>
+        ${rows.filter(x => x.y <= 10 || x.y % 5 === 0).map(x => `<tr${reach && x.y === reach.y ? ` class="tot"` : ""}><th>${x.y}</th><td>${fmt(x.cum)}</td><td>${fmt(x.val)}</td><td>${fmt(x.gain)}</td><td>${fmt(x.today)}</td></tr>`).join("")}</tbody></table></div>`;
+      clearTimeout(sh._t); sh._t = setTimeout(() => { const cur = {m, r: r * 100, a, inf: inf * 100, goal, years: N}; if (JSON.stringify(cur) !== JSON.stringify(settings().sim || {})) { store.quiet = true; saveSettings({sim: cur}).finally(() => { store.quiet = false; }); } }, 1200);
+    };
+    sh.querySelectorAll("input").forEach(i => i.addEventListener("input", calc)); calc();
+  });
+}
+async function budCopyFrom(fromYm, toYm){
+  const src = budPlan(fromYm); if (!src) return false;
+  const p = {...src.p}; const {id: _, ...b} = budPlan(toYm) || {};
+  return store.save("bp_" + toYm, {...b, kind: "bplan", month: toYm, p});
+}
+/** Prévu proposé = moyenne du réel des 3 derniers mois (arrondie à 500 F). */
+async function budFromReal(ym){
+  const ms = [1, 2, 3].map(k => shiftYM(ym, -k)), rs = ms.map(budReal), p = {};
+  const keys = new Set(rs.flatMap(r => Object.keys(r)));
+  keys.forEach(k => { const vals = rs.map(r => r[k] || 0), n = rs.filter(r => Object.values(r).some(Boolean)).length || 1; const avg = vals.reduce((s, x) => s + x, 0) / n; if (avg > 0) p[k] = Math.round(avg / 500) * 500; });
+  delete p.dime;
+  return store.save("bp_" + ym, {kind: "bplan", month: ym, p});
+}
+
 SCREENS.epargne = () => {
   const s = settings(), gs = list("goal"), mv = savingsMoves(), sm = savingMonth(ymOf(NOW));
   const typeL = {auto:"Automatique", manual:"Spontanée", withdraw:"Retrait"};
@@ -1831,14 +2034,16 @@ const parseAmt = v => Number(String(v).replace(/[^\d-]/g,"")) || 0;
 
 /* fields: {id,label,type:amount|text|date|select|seg|contact|tel|email|number, options(arr|fn), value, required, show(vals)} */
 function form({title, intro, fields, submit="Enregistrer", onSubmit, danger}){
-  const optHtml = (f, vals) => { const o = typeof f.options==="function" ? f.options(vals) : f.options; return o.map(([v,l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join(""); };
+  const optHtml = (f, vals) => { const o = typeof f.options==="function" ? f.options(vals) : f.options; let g = null, h = "";
+    o.forEach(([v,l,gr]) => { if ((gr||null) !== g) { if (g) h += "</optgroup>"; g = gr || null; if (g) h += `<optgroup label="${esc(g)}">`; } h += `<option value="${esc(v)}">${esc(l)}</option>`; });
+    return h + (g ? "</optgroup>" : ""); };
   const fieldHtml = f => {
     const lab = `<label for="ff-${f.id}">${esc(f.label)}</label>`;
     if (f.type==="seg") return `<div class="field" data-f="${f.id}">${f.label?`<label>${esc(f.label)}</label>`:""}<div class="segf" id="ff-${f.id}">${f.options.map(([v,l])=>`<button type="button" data-seg="${esc(v)}">${esc(l)}</button>`).join("")}</div></div>`;
     if (f.type==="select") return `<div class="field" data-f="${f.id}">${lab}<select id="ff-${f.id}"></select></div>`;
     if (f.type==="contact") return `<div class="field" data-f="${f.id}">${lab}<button type="button" class="pkbtn" id="ff-${f.id}"></button></div>`;
     const type = f.type==="amount"||f.type==="number" ? "text" : f.type;
-    return `<div class="field" data-f="${f.id}">${lab}<input id="ff-${f.id}" type="${type}" ${f.type==="amount"?'class="amount num" inputmode="numeric" placeholder="0"':f.type==="number"?'inputmode="decimal" class="num"':""} ${f.placeholder?`placeholder="${esc(f.placeholder)}"`:""} ${f.max?`max="${f.max}"`:""} autocomplete="off"></div>`;
+    return `<div class="field" data-f="${f.id}">${lab}<input id="ff-${f.id}" type="${type}" ${f.type==="amount"?'class="amount num" inputmode="numeric" placeholder="0"':f.type==="number"?'inputmode="decimal" class="num"':""} ${f.placeholder?`placeholder="${esc(f.placeholder)}"`:""} ${f.max?`max="${f.max}"`:""} autocomplete="off">${f.hint?`<span class="small muted" style="display:block;margin-top:4px">${esc(f.hint)}</span>`:""}</div>`;
   };
   const rows = []; for (let i=0;i<fields.length;i++){ const f = fields[i]; if (f.half && fields[i+1] && fields[i+1].half) { rows.push(`<div class="two">${fieldHtml(f)}${fieldHtml(fields[i+1])}</div>`); i++; } else rows.push(fieldHtml(f)); }
   openSheet(`<h3>${esc(title)}</h3>${intro?`<p class="small muted" style="margin:0">${intro}</p>`:""}${rows.join("")}<p class="err" hidden></p><button class="btn wide" data-submit>${esc(submit)}</button>${danger?`<button class="btn danger wide" data-danger>${esc(danger.label)}</button>`:""}`, sh => {
@@ -2129,7 +2334,7 @@ async function validatePending(p, quick){
   if (sug.contractId && sug.space === "pro") { base.contractId = sug.contractId; if (!base.contactId && p.type === "in" && !p.noContact) base.contactId = get(sug.contractId).clientId || ""; }
   const extra = {...(base.contactId?{contactId:base.contactId}:{}), ...(base.accountId?{accountId:base.accountId}:{}), ...(base.contractId?{contractId:base.contractId}:{})};
   const items = [[newId("tx"), {kind:"tx", space:base.space, type:base.type, amount:base.amount, cat:base.cat, date:base.date, method:base.method, note:base.note, srcKey:base.srcKey, createdAt:Date.now(), ...extra}]];
-  if (p.fee && p.type === "out") items.push([newId("tx"), {kind:"tx", space:base.space, type:"out", amount:p.fee, cat:"autres", date:base.date, method:base.method, note:`Frais ${p.op}`, srcKey:base.srcKey + ":frais", createdAt:Date.now(), ...(base.accountId?{accountId:base.accountId}:{}), ...(base.contractId?{contractId:base.contractId}:{})}]);
+  if (p.fee && p.type === "out") items.push([newId("tx"), {kind:"tx", space:base.space, type:"out", amount:p.fee, cat:base.space==="perso"?"frais_fin":"autres", date:base.date, method:base.method, note:`Frais ${p.op}`, srcKey:base.srcKey + ":frais", createdAt:Date.now(), ...(base.accountId?{accountId:base.accountId}:{}), ...(base.contractId?{contractId:base.contractId}:{})}]);
   const r = await saveTx(items[0][0], items[0][1], true);
   if (!r) return false;
   if (items[1]) await store.save(items[1][0], items[1][1]);
@@ -2203,7 +2408,7 @@ function txForm(preset={}, existing){
     if (r && v.space === "pro" && v.contractId === "__newk") setTimeout(() => contractForm(null, {clientId: doc.contactId || "", onCreated: async kid => {
       const t = get(txId); if (!t) return; const {id:_, ...b} = t; await store.save(txId, {...b, contractId: kid}); await moveFee(t, {...b, contractId: kid}); toast("Opération rattachée au nouveau contrat" + contractToast(kid, b.type)); }}), 350);
     if (r && preset.pendingId) {
-      if (preset.fee && v.type==="out" && v.fee==="yes") await store.save(newId("tx"), {kind:"tx", space:v.space, type:"out", amount:preset.fee, cat:"autres", date:v.date, method:v.method, note:`Frais ${v.method}`, srcKey:(preset.srcKey||"")+":frais", createdAt:Date.now(), ...(doc.contractId?{contractId:doc.contractId}:{}), ...(doc.accountId?{accountId:doc.accountId}:{})});
+      if (preset.fee && v.type==="out" && v.fee==="yes") await store.save(newId("tx"), {kind:"tx", space:v.space, type:"out", amount:preset.fee, cat:v.space==="perso"?"frais_fin":"autres", date:v.date, method:v.method, note:`Frais ${v.method}`, srcKey:(preset.srcKey||"")+":frais", createdAt:Date.now(), ...(doc.contractId?{contractId:doc.contractId}:{}), ...(doc.accountId?{accountId:doc.accountId}:{})});
       if (doc.accountId && preset.smsBalance) await noteSmsBalance(doc.accountId, preset.smsBalance, v.date);
       await store.remove(preset.pendingId);
       if (top().s !== "valider") { state.stack = [{s:"home"},{s:"valider"}]; render(); }
@@ -2244,7 +2449,7 @@ function debtPayForm(d){
     const pays = [...(d.payments||[]), {id:newId("p"), amount:amt, date:v.date||TODAY, method:v.method, note:v.note.trim()}];
     const {id, ...body} = d;
     const ok = await store.save(id, {...body, payments:pays, dueDate: (di.rest-amt>0 && v.next) ? v.next : body.dueDate});
-    if (ok && v.record==="yes") await store.save(newId("tx"), {kind:"tx", space:"perso", type: owe?"out":"in", cat: owe?"autres":"remb_recu", amount:amt, date:v.date||TODAY, method:v.method, contactId:d.contactId, debtId:id, note:(owe?"Remboursement à ":"Remboursement de ")+contactName(d.contactId), createdAt:Date.now()});
+    if (ok && v.record==="yes") await store.save(newId("tx"), {kind:"tx", space:"perso", type: owe?"out":"in", cat: owe?"dette":"remb_recu", amount:amt, date:v.date||TODAY, method:v.method, contactId:d.contactId, debtId:id, note:(owe?"Remboursement à ":"Remboursement de ")+contactName(d.contactId), createdAt:Date.now()});
     if (ok) toast(di.rest-amt<=0 ? "Soldé ! Le compte est réglé." : `Paiement enregistré. Reste ${money(di.rest-amt)}.`);
   }});
 }
@@ -2824,6 +3029,17 @@ document.addEventListener("click", e => {
     payTithe: () => { const tc = titheCalc(v); txForm({type:"out", space:"perso", cat:"dime", amount:tc.rest, titheMonth:v, note:"Dîme " + monthName(v), date: TODAY, title:"Donner la dîme", intro:`${esc(monthName(v))} · ${settings().tithePct} % de ${money(Math.max(0,tc.profit))} de bénéfice`}); },
     titheSettings: titheSettingsForm,
     budget: () => budgetForm(v), goal: () => goalForm(id),
+    budEdit: () => { if (demoBlock()) return; budEditForm(v); },
+    budYear: () => { state.budYear = v === "1"; render(); },
+    budYearNav: () => { const y = Number(state.month.slice(0, 4)) + Number(v); state.month = `${y}-${state.month.slice(5)}`; render(); },
+    budMonth: () => { state.month = v; state.budYear = false; render(); },
+    budSim: () => budSimSheet(),
+    budSettings: () => budSettingsForm(),
+    budCopy: async () => { if (await budCopyFrom(shiftYM(state.month, -1), state.month)) toast("Prévu repris du mois dernier : ajuste-le si besoin"); },
+    budCopyNext: async () => { const to = shiftYM(state.month, 1); if (budPlan(to)) { toast(`${monthName(to)} a déjà un prévu.`); return; } if (await budCopyFrom(state.month, to)) toast(`Prévu copié vers ${monthName(to)}`); },
+    budFromReal: async () => { if (await budFromReal(state.month)) toast("Prévu proposé d'après tes 3 derniers mois : vérifie chaque enveloppe"); },
+    budNote: async () => { const t = $("#budNote"); if (!t) return; const b = budPlan(state.month) || {kind: "bplan", month: state.month, p: {}}; const {id: _, ...body} = b; if (await store.save("bp_" + state.month, {...body, note: t.value.trim()})) toast("Note enregistrée"); },
+    budSurplus: async () => { if (await store.save(newId("sv"), {kind: "saving", type: "manual", amount: Number(v) || 0, date: TODAY, note: "Surplus versé au réservoir"})) toast(`${money(Number(v))} mis en épargne`); },
     goalAdd: () => savingForm("manual", id),
     selAcc: () => { state.acc = id; render(); },
     accSync: async () => { const a = get(id); const g = a && smsGap(a); if (!g || !g.gap) return;
